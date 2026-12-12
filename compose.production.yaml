@@ -1,0 +1,56 @@
+# Production-oriented overlay (no local MySQL/Redis containers)
+# Expects managed MySQL (RDS) and managed Redis via environment.
+# Do not publish application ports except through an external load balancer / host proxy mapping.
+# docker compose -f compose.yaml -f compose.production.yaml --env-file .env.production up -d
+
+services:
+  proxy:
+    # Bind only if running without an external LB; prefer ALB in AWS Phase 15.
+    ports:
+      - "${PROXY_BIND:-127.0.0.1:8080}:80"
+    environment:
+      APP_ENV: production
+
+  backend:
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+      DB_HOST: ${DB_HOST:?DB_HOST required}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?DB_NAME required}
+      DB_USER: ${DB_USER:?DB_USER required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+      DB_SSL_CA: ${DB_SSL_CA:-}
+      REDIS_HOST: ${REDIS_HOST:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JUDGE0_URL: ${JUDGE0_URL:?JUDGE0_URL required}
+      JUDGE0_API_KEY: ${JUDGE0_API_KEY:?JUDGE0_API_KEY required}
+      ENHANCED_PYTHON_URL: ${ENHANCED_PYTHON_URL:-http://enhanced-python:8090}
+      ENHANCED_PYTHON_ENABLED: ${ENHANCED_PYTHON_ENABLED:-false}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY required}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS required}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL required}
+      # Prefer disabling public OpenAPI in hardened deployments via app settings later
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 2048M
+    # docs/redoc remain behind proxy; restrict at edge firewall / ALB rules in Phase 15
+
+  package-worker:
+    environment:
+      APP_ENV: production
+      DB_HOST: ${DB_HOST:?DB_HOST required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+
+  language-server:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1536M
+          pids: 256
+
+  # Explicitly omit mysql/redis services — use managed infrastructure

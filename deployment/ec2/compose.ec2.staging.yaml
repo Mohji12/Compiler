@@ -1,0 +1,16 @@
+# EC2 private staging overlay
+# Use with: compose.yaml + compose.staging.yaml + this file
+# Ensures loopback-only proxy bind and host gateway for Judge0 on the same instance.
+
+services:
+  proxy:
+    ports:
+      - "${PROXY_BIND:-127.0.0.1:8080}:80"
+
+  backend:
+    environment:
+      ENHANCED_PYTHON_URL: ${ENHANCED_PYTHON_URL:-http://enhanced-python:8090}
+      ENHANCED_PYTHON_ENABLED: ${ENHANCED_PYTHON_ENABLED:-true}
+      JUDGE0_URL: ${JUDGE0_URL:-http://host.docker.internal:2358}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

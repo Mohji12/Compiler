@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "btccode"
+version = "0.1.0"
+description = "Official Python SDK for the btcCode Studio Compiler and IntelliSense API"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "btcCode Studio" }]
+keywords = ["btccode", "compiler", "judge0", "intellisense"]
+dependencies = [
+  "httpx>=0.27",
+  "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "respx>=0.21"]
+
+[project.urls]
+Documentation = "https://github.com/local/compiler-backend/blob/main/docs/SDK.md"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["btccode*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,10 @@
+{
+  "name": "btccode-language-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pinned Pyright language-server runtime and private health gateway for btcCode Studio",
+  "main": "health-server.mjs",
+  "engines": {
+    "node": ">=20"
+  }
+}

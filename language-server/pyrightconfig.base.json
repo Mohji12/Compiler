@@ -1,0 +1,10 @@
+{
+  "pythonVersion": "3.8",
+  "typeCheckingMode": "basic",
+  "useLibraryCodeForTypes": true,
+  "reportMissingImports": true,
+  "reportMissingModuleSource": "warning",
+  "reportUnusedImport": "information",
+  "venvPath": ".",
+  "venv": ".analysis-venv"
+}

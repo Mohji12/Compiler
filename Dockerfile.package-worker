@@ -1,0 +1,55 @@
+# btcCode Studio — dependency / analysis-venv package worker
+# Installs approved locked packages into project analysis venvs only.
+# Does not execute user code, does not mount Docker socket, not privileged.
+# syntax=docker/dockerfile:1.7
+
+ARG PYTHON_VERSION=3.11.11
+
+FROM python:${PYTHON_VERSION}-slim-bookworm AS deps
+WORKDIR /build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libffi-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+
+FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:${PATH}" \
+    APP_HOME=/app \
+    RUNNING_IN_DOCKER=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PACKAGE_WORKER_POLL_SECONDS=15 \
+    PACKAGE_INSTALL_TIMEOUT_SECONDS=120 \
+    PACKAGE_CACHE_DIR=/var/cache/btccode/wheels \
+    DB_CONNECT_RETRIES=30 \
+    DB_CONNECT_RETRY_DELAY_SECONDS=2
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates libffi8 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10003 pkg \
+    && useradd --system --uid 10003 --gid pkg --home-dir /app --shell /usr/sbin/nologin pkg
+
+COPY --from=deps /opt/venv /opt/venv
+WORKDIR /app
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY app ./app
+COPY scripts/docker/entrypoint-package-worker.sh /entrypoint.sh
+
+RUN chmod +x /entrypoint.sh \
+    && mkdir -p /app/data/lsp-workspaces /var/cache/btccode/wheels /tmp/pkg \
+    && chown -R pkg:pkg /app /var/cache/btccode /tmp/pkg
+
+USER pkg
+# No published ports — internal worker only
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import pathlib; pathlib.Path('/tmp/worker.heartbeat').exists() or exit(1)"
+
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["python", "-m", "app.workers.package_analysis_worker"]

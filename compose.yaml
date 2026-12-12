@@ -1,0 +1,317 @@
+# btcCode Studio — base Compose (shared definitions)
+# Use with: docker compose -f compose.yaml -f compose.staging.yaml up -d
+name: btccode
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-build: &backend-build
+  context: .
+  dockerfile: Dockerfile
+
+services:
+  proxy:
+    build:
+      context: ./deployment/nginx
+      dockerfile: Dockerfile
+    image: btccode/proxy:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - ingress
+      - app
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,uid=101,gid=101,mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: btccode/frontend:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - app
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,uid=101,gid=101,mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  backend:
+    build: *backend-build
+    image: btccode/backend:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - app
+      - data
+      - deps
+      - compiler
+    expose:
+      - "8000"
+    env_file:
+      - path: .env.staging
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      RUNNING_IN_DOCKER: "1"
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Literal compose service names — do NOT interpolate host .env DB_HOST=localhost
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-btccode_studio_staging}
+      DB_USER: ${DB_USER:-btccode}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      JUDGE0_URL: ${JUDGE0_URL:-http://host.docker.internal:2358}
+      JUDGE0_API_KEY: ${JUDGE0_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:8080}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      LANGUAGE_SERVER_URL: http://language-server:3001
+      PACKAGE_SERVICE_URL: ${PACKAGE_SERVICE_URL:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:8080}
+      RETAIN_SOURCE_CODE: ${RETAIN_SOURCE_CODE:-false}
+      LSP_ENABLED: ${LSP_ENABLED:-true}
+      ENHANCED_PYTHON_URL: ${ENHANCED_PYTHON_URL:-http://enhanced-python:8090}
+      ENHANCED_PYTHON_ENABLED: ${ENHANCED_PYTHON_ENABLED:-true}
+    volumes:
+      - lsp_workspaces:/app/data/lsp-workspaces
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      enhanced-python:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=64m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1536M
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    stop_grace_period: 35s
+
+  language-server:
+    build:
+      context: ./language-server
+      dockerfile: Dockerfile
+    image: btccode/language-server:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - app
+    expose:
+      - "3001"
+    environment:
+      LS_PORT: 3001
+      WORKSPACE_ROOT: /workspaces
+      IDLE_SESSION_TTL_SECONDS: 1800
+    volumes:
+      - lsp_workspaces:/workspaces
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp/ls:size=64m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1024M
+          pids: 256
+    stop_grace_period: 20s
+
+  package-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.package-worker
+    image: btccode/package-worker:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - deps
+      - data
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      RUNNING_IN_DOCKER: "1"
+      # Literal compose service name — host .env DB_HOST=localhost must not leak in
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-btccode_studio_staging}
+      DB_USER: ${DB_USER:-btccode}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      PACKAGE_WORKER_POLL_SECONDS: ${PACKAGE_WORKER_POLL_SECONDS:-15}
+      PACKAGE_INSTALL_TIMEOUT_SECONDS: ${PACKAGE_INSTALL_TIMEOUT_SECONDS:-120}
+      DB_CONNECT_RETRIES: ${DB_CONNECT_RETRIES:-30}
+      DB_CONNECT_RETRY_DELAY_SECONDS: ${DB_CONNECT_RETRY_DELAY_SECONDS:-2}
+      PACKAGE_CACHE_DIR: /var/cache/btccode/wheels
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    volumes:
+      - lsp_workspaces:/app/data/lsp-workspaces
+      - package_cache:/var/cache/btccode/wheels
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=64m,uid=10003,gid=10003,mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1024M
+          pids: 128
+    stop_grace_period: 30s
+
+  enhanced-python:
+    build:
+      context: ./enhanced-python-executor
+      dockerfile: Dockerfile
+    image: btccode/enhanced-python:0.1.0
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - compiler
+    expose:
+      - "8090"
+    environment:
+      ENHANCED_PYTHON_VERSION: "3.11.11"
+      WALL_TIME_LIMIT: "15"
+      CPU_TIME_LIMIT: "5"
+      MEMORY_LIMIT_BYTES: "536870912"
+      MAX_PROCESSES: "32"
+      MAX_OUTPUT_BYTES: "65536"
+      USE_UNSHARE_NET: "1"
+    # Not published on host — internal compiler network only
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp/workspaces:size=128m,uid=10005,gid=10005,mode=1777
+      - /tmp:size=32m,uid=10005,gid=10005,mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1536M
+          pids: 128
+        reservations:
+          cpus: "0.25"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    stop_grace_period: 20s
+
+  migrate:
+    build: *backend-build
+    image: btccode/backend:0.1.0
+    profiles: ["migrate"]
+    networks:
+      - data
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      RUNNING_IN_DOCKER: "1"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-btccode_studio_staging}
+      DB_USER: ${DB_USER:-btccode}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-migration-only-not-for-runtime}
+    entrypoint: ["/bin/sh", "/app/scripts/docker/migrate.sh"]
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  ingress:
+    name: btccode_ingress
+    driver: bridge
+  app:
+    name: btccode_app
+    driver: bridge
+    internal: false
+  data:
+    name: btccode_data
+    driver: bridge
+    internal: true
+  deps:
+    name: btccode_deps
+    driver: bridge
+    # package-worker needs outbound HTTPS to approved PyPI; keep off ingress
+    internal: false
+  compiler:
+    name: btccode_compiler
+    driver: bridge
+    # Connectivity toward Judge0 (host gateway / future private link)
+    internal: false
+
+volumes:
+  lsp_workspaces:
+    name: btccode_lsp_workspaces
+  package_cache:
+    name: btccode_package_cache

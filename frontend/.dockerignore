@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.env
+.env.*
+*.log
+playwright-report
+test-results
+coverage
+.DS_Store
+README.md
+# Regenerated inside the image by prebuild (scripts/copy-monaco.mjs)
+public/monaco

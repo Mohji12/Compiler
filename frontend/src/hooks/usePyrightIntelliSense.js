@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from 'react'
+import { PyrightLspSession, sanitizeMarkdown } from '../services/lspClient'
+
+const COMPLETION_KIND_MAP = {
+  1: 17, // Text
+  2: 0, // Method
+  3: 1, // Function
+  4: 2, // Constructor
+  5: 3, // Field
+  6: 4, // Variable
+  7: 5, // Class
+  8: 6, // Interface
+  9: 7, // Module
+  10: 8, // Property
+  14: 9, // Keyword
+  16: 3, // EnumMember ~ Field
+}
+
+function toMonacoRange(monaco, range) {
+  if (!range) return undefined
+  return new monaco.Range(
+    range.start.line + 1,
+    range.start.character + 1,
+    range.end.line + 1,
+    range.end.character + 1,
+  )
+}
+
+export default function usePyrightIntelliSense({
+  editor,
+  monaco,
+  enabled,
+  language,
+  projectId,
+  value,
+}) {
+  const sessionRef = useRef(null)
+  const disposablesRef = useRef([])
+  const debounceRef = useRef(null)
+  const [status, setStatus] = useState('disconnected')
+  const [diagnostics, setDiagnostics] = useState([])
+
+  useEffect(() => {
+    if (!editor || !monaco || !enabled || language !== 'python' || !projectId) {
+      setStatus(enabled ? (projectId ? 'disconnected' : 'unavailable') : 'disconnected')
+      return undefined
+    }
+
+    let cancelled = false
+    const session = new PyrightLspSession()
+    sessionRef.current = session
+    session.onStatus = (next) => {
+      if (!cancelled) setStatus(next)
+    }
+    session.onDiagnostics = (params) => {
+      if (cancelled) return
+      const items = (params?.diagnostics || []).map((d) => ({
+        severity: d.severity, // 1 error, 2 warning, 3 info, 4 hint
+        message: d.message,
+        line: (d.range?.start?.line ?? 0) + 1,
+        column: (d.range?.start?.character ?? 0) + 1,
+        endLine: (d.range?.end?.line ?? 0) + 1,
+        endColumn: (d.range?.end?.character ?? 0) + 1,
+        source: d.source || 'pyright',
+      }))
+      setDiagnostics(items)
+      monaco.editor.setModelMarkers(
+        editor.getModel(),
+        'pyright',
+        items.map((d) => ({
+          severity:
+            d.severity === 1
+              ? monaco.MarkerSeverity.Error
+              : d.severity === 2
+                ? monaco.MarkerSeverity.Warning
+                : monaco.MarkerSeverity.Info,
+          message: d.message,
+          startLineNumber: d.line,
+          startColumn: d.column,
+          endLineNumber: d.endLine,
+          endColumn: d.endColumn,
+        })),
+      )
+    }
+
+    ;(async () => {
+      try {
+        await session.connect({ projectId })
+        if (cancelled) return
+        session.openDocument(value || '')
+        registerProviders()
+        setStatus('ready')
+      } catch (err) {
+        if (!cancelled) setStatus('unavailable')
+        console.warn('[IntelliSense]', err.message)
+      }
+    })()
+
+    function registerProviders() {
+      disposablesRef.current.forEach((d) => d.dispose())
+      disposablesRef.current = []
+
+      disposablesRef.current.push(
+        monaco.languages.registerCompletionItemProvider('python', {
+          triggerCharacters: ['.', '"', "'"],
+          provideCompletionItems: async (model, position) => {
+            if (!session.ready) return { suggestions: [] }
+            try {
+              const items = await session.completion(
+                { line: position.lineNumber - 1, character: position.column - 1 },
+                model.getValueInRange({
+                  startLineNumber: position.lineNumber,
+                  startColumn: Math.max(1, position.column - 1),
+                  endLineNumber: position.lineNumber,
+                  endColumn: position.column,
+                }),
+              )
+              const word = model.getWordUntilPosition(position)
+              const range = {
+                startLineNumber: position.lineNumber,
+                endLineNumber: position.lineNumber,
+                startColumn: word.startColumn,
+                endColumn: word.endColumn,
+              }
+              return {
+                suggestions: items.map((item) => ({
+                  label: item.label,
+                  kind: COMPLETION_KIND_MAP[item.kind] ?? monaco.languages.CompletionItemKind.Text,
+                  insertText: item.insertText || item.label,
+                  detail: item.detail,
+                  documentation: sanitizeMarkdown(item.documentation),
+                  range: item.textEdit?.range
+                    ? toMonacoRange(monaco, item.textEdit.range)
+                    : range,
+                  sortText: item.sortText,
+                })),
+              }
+            } catch {
+              return { suggestions: [] }
+            }
+          },
+        }),
+      )
+
+      disposablesRef.current.push(
+        monaco.languages.registerHoverProvider('python', {
+          provideHover: async (model, position) => {
+            if (!session.ready) return null
+            try {
+              const result = await session.hover({
+                line: position.lineNumber - 1,
+                character: position.column - 1,
+              })
+              if (!result?.contents) return null
+              return {
+                range: toMonacoRange(monaco, result.range),
+                contents: [{ value: sanitizeMarkdown(result.contents) }],
+              }
+            } catch {
+              return null
+            }
+          },
+        }),
+      )
+
+      disposablesRef.current.push(
+        monaco.languages.registerSignatureHelpProvider('python', {
+          signatureHelpTriggerCharacters: ['(', ','],
+          signatureHelpRetriggerCharacters: [','],
+          provideSignatureHelp: async (model, position) => {
+            if (!session.ready) return null
+            try {
+              const result = await session.signatureHelp({
+                line: position.lineNumber - 1,
+                character: position.column - 1,
+              })
+              if (!result?.signatures?.length) return null
+              return {
+                value: {
+                  signatures: result.signatures.map((sig) => ({
+                    label: sig.label,
+                    documentation: sanitizeMarkdown(sig.documentation),
+                    parameters: (sig.parameters || []).map((p) => ({
+                      label: p.label,
+                      documentation: sanitizeMarkdown(p.documentation),
+                    })),
+                  })),
+                  activeSignature: result.activeSignature || 0,
+                  activeParameter: result.activeParameter || 0,
+                },
+                dispose: () => {},
+              }
+            } catch {
+              return null
+            }
+          },
+        }),
+      )
+    }
+
+    return () => {
+      cancelled = true
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      disposablesRef.current.forEach((d) => d.dispose())
+      disposablesRef.current = []
+      session.dispose()
+      sessionRef.current = null
+      monaco.editor.setModelMarkers(editor.getModel(), 'pyright', [])
+    }
+  }, [editor, monaco, enabled, language, projectId])
+
+  useEffect(() => {
+    const session = sessionRef.current
+    if (!session?.ready) return undefined
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      session.changeDocument(value || '')
+      setStatus('ready')
+    }, 250)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [value])
+
+  return { status, diagnostics, sessionRef }
+}

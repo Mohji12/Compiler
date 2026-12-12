@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f4f6f9;
+  --sidebar: #ffffff;
+  --card: #ffffff;
+  --panel-2: #eef2f7;
+  --accent: #0f8f7b;
+  --accent-hover: #0d7a6a;
+  --accent-soft: #d8f3ee;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #d5dde8;
+  --success: #16a34a;
+  --error: #dc2626;
+  --warning: #d97706;
+  --info: #2563eb;
+  /* System stacks only — Google Fonts are blocked by staging CSP (style-src 'self') */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+}
+
+.dark {
+  --bg: #10141d;
+  --sidebar: #111827;
+  --card: #1b2330;
+  --panel-2: #212b3a;
+  --accent: #2dd4bf;
+  --accent-hover: #14b8a6;
+  --accent-soft: #11352f;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: #344052;
+  --success: #22c55e;
+  --error: #ef4444;
+  --warning: #f59e0b;
+  --info: #3b82f6;
+}
+
+/* Compatibility aliases for existing compiler components */
+:root,
+.dark {
+  --color-canvas: var(--bg);
+  --color-panel: var(--card);
+  --color-panel-muted: var(--panel-2);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--muted);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warning);
+  --color-danger: var(--error);
+  --color-ok: var(--success);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.panel-surface {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Opacity-only: transform creates a containing block that breaks Monaco absolute layout */
+.page-enter {
+  animation: fade-in 0.2s ease;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.output-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.resize-handle {
+  flex: 0 0 6px;
+  cursor: row-resize;
+  background: transparent;
+  position: relative;
+}
+
+.resize-handle::after {
+  content: "";
+  position: absolute;
+  inset: 1px 28%;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.resize-handle-col {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+}
+
+.resize-handle-col::after {
+  content: "";
+  position: absolute;
+  inset: 28% 1px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.spin-slow {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@btccode/react",
+  "version": "0.1.0",
+  "description": "Embeddable Monaco code editor for btcCode Studio",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ./scripts/copy-css.mjs",
+    "test": "echo \"Open examples/react-embed for manual verification\""
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@btccode/sdk": "file:../javascript"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

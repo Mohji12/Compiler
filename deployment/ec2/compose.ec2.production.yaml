@@ -1,0 +1,23 @@
+# EC2 / Compose production-shaped overlay (app tier).
+# Use with: compose.yaml + compose.production.yaml + this file
+# Expects managed MySQL/Redis and a private compiler endpoint.
+# Enhanced Python may run on a separate compiler host — point ENHANCED_PYTHON_URL accordingly.
+
+services:
+  proxy:
+    ports:
+      - "${PROXY_BIND:-127.0.0.1:8080}:80"
+
+  backend:
+    environment:
+      APP_ENV: production
+      ENHANCED_PYTHON_URL: ${ENHANCED_PYTHON_URL:-http://enhanced-python:8090}
+      # Default false until independent production isolation review
+      ENHANCED_PYTHON_ENABLED: ${ENHANCED_PYTHON_ENABLED:-false}
+      JUDGE0_URL: ${JUDGE0_URL:?JUDGE0_URL required}
+      JUDGE0_API_KEY: ${JUDGE0_API_KEY:?JUDGE0_API_KEY required}
+
+  # On a split architecture, omit enhanced-python from the app host and run it
+  # only on the compiler host. Override with COMPOSE profiles as needed.
+  enhanced-python:
+    profiles: ["compiler-local"]
