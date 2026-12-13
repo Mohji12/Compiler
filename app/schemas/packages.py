@@ -40,6 +40,7 @@ class PackageResponse(BaseModel):
     id: int
     name: str
     normalized_name: str
+    import_name: Optional[str] = None
     summary: Optional[str] = None
     description: Optional[str] = None
     home_page: Optional[str] = None
@@ -49,8 +50,10 @@ class PackageResponse(BaseModel):
     versions: List[PackageVersionResponse] = Field(default_factory=list)
     catalogue_available: bool = True
     runtime_preinstalled: bool = False
+    baked_version: Optional[str] = None
     analysis_available: bool = False
     execution_available: bool = False
+    detail: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -87,6 +90,8 @@ class ProjectDependencyResponse(BaseModel):
     analysis_available: bool = False
     execution_available: bool = False
     installation_status: str = "prepared"
+    runtime_preinstalled: bool = False
+    import_name: Optional[str] = None
     compatibility: Optional[str] = None
 
 
@@ -144,6 +149,23 @@ class RequirementsExportResponse(BaseModel):
     content: str
 
 
+class PreinstalledPackageResponse(BaseModel):
+    name: str
+    normalized_name: str
+    version: str
+    import_name: str
+    summary: Optional[str] = None
+    description: Optional[str] = None
+    catalogue_available: bool = True
+    runtime_preinstalled: bool = True
+    analysis_available: bool = False
+    execution_available: bool = False
+    analysis_verified_on_disk: Optional[bool] = None
+    locked: bool = False
+    status: str = "preinstalled"
+    detail: Optional[str] = None
+
+
 class RuntimeCompatResponse(BaseModel):
     python_versions: List[str]
     judge0_language_id: int
@@ -152,6 +174,8 @@ class RuntimeCompatResponse(BaseModel):
     dynamic_install_enabled: bool
     notes: List[str]
     runtimes: List[RuntimeEnvironmentResponse]
+    preinstalled_packages: List[PreinstalledPackageResponse] = Field(default_factory=list)
+    analysis_environment: Optional[dict[str, Any]] = None
 
 
 class AdminPackageApprovalRequest(BaseModel):

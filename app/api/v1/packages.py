@@ -33,23 +33,7 @@ def _maybe_reserve_package_ops(db, principal: PlatformAuth) -> None:
 
 
 def _package_response(pkg) -> dict:
-    versions = [
-        v
-        for v in pkg.versions
-        if v.approval_status == "approved" and not v.is_yanked
-    ]
-    return {
-        "id": pkg.id,
-        "name": pkg.name,
-        "normalized_name": pkg.normalized_name,
-        "summary": pkg.summary,
-        "description": pkg.description,
-        "home_page": pkg.home_page,
-        "approval_status": pkg.approval_status,
-        "is_active": pkg.is_active,
-        "pypi_project_url": pkg.pypi_project_url,
-        "versions": versions,
-    }
+    return package_service.package_detail_dict(pkg, approved_only=True)
 
 
 @router.get("/packages/runtime", response_model=RuntimeCompatResponse)

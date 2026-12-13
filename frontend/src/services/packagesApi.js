@@ -17,6 +17,18 @@ export const getRuntimeCompat = () =>
 export const searchPackages = (q) =>
   wrap(apiClient.get('/packages/search', { params: q ? { q } : {} }), 'Failed to search packages')
 
+export const getPackage = (packageName) =>
+  wrap(
+    apiClient.get(`/packages/${encodeURIComponent(packageName)}`),
+    'Failed to load package',
+  )
+
+export const getPackageVersions = (packageName) =>
+  wrap(
+    apiClient.get(`/packages/${encodeURIComponent(packageName)}/versions`),
+    'Failed to load package versions',
+  )
+
 export const listProjects = () =>
   wrap(apiClient.get('/projects'), 'Failed to load projects')
 

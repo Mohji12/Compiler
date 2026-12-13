@@ -424,12 +424,31 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
                 project_id,
                 (proc.stderr or "")[-500:],
             )
+            # Rollback: do not mark analysis_ready; keep previous analysis_packages.
+            # Shared analysis-runtime is never modified by overlay pip.
+            base = dict(project.lockfile_json or {})
+            for dep in project.dependencies:
+                pin = (
+                    f"{dep.package.name}=={dep.locked_version}"
+                    if dep.package
+                    else ""
+                )
+                if pin in failed:
+                    dep.status = "failed"
+                    db.add(dep)
+            base["analysis_ready"] = False
+            base["last_refresh_error"] = (proc.stderr or proc.stdout or "")[-1000:]
+            project.lockfile_json = base
+            db.add(project)
+            db.commit()
             return {
                 "ok": False,
                 "message": "Failed to install one or more packages into the analysis environment",
                 "installed": [],
                 "failed": failed,
                 "detail": (proc.stderr or proc.stdout or "")[-1000:],
+                "rolled_back": True,
+                "reconnect_lsp_recommended": False,
             }
 
     for dep in project.dependencies:
@@ -456,6 +475,7 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
         "shared_analysis": shared_analysis_available(),
         "analysis_python": project.python_version or ENHANCED_PYTHON_VERSION,
     }
+    lock.pop("last_refresh_error", None)
     project.lockfile_json = lock
     db.add(project)
     db.commit()
@@ -475,6 +495,8 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
             project.python_version or ENHANCED_PYTHON_VERSION
         ),
         "shared_analysis": shared_analysis_available(),
+        "reconnect_lsp_recommended": True,
+        "extra_paths": extra_paths_for_workspace(workspace),
     }
 
 

@@ -80,10 +80,7 @@ class EnhancedPythonService:
 
 
 def package_execution_available(name: str, version: str) -> bool:
-    pinned = APPROVED_EXECUTION_PACKAGES.get(name.lower().replace("_", "-"))
-    # normalize scikit-learn vs sklearn naming
-    if pinned is None:
-        aliases = {"sklearn": "scikit-learn", "pillow": "pillow", "pil": "pillow"}
-        key = aliases.get(name.lower(), name.lower())
-        pinned = APPROVED_EXECUTION_PACKAGES.get(key)
+    from app.runtime.registry import normalize_distribution_name
+
+    pinned = APPROVED_EXECUTION_PACKAGES.get(normalize_distribution_name(name))
     return pinned is not None and pinned == version

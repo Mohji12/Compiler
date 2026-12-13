@@ -708,9 +708,18 @@ export default function Compiler({ embedded = false }) {
         onPackagesChanged={async (project) => {
           if (!project?.id) return
           try {
-            await refreshAnalysisEnv(project.id)
+            const result = await refreshAnalysisEnv(project.id)
+            window.dispatchEvent(
+              new CustomEvent('btccode:packages-changed', {
+                detail: {
+                  projectId: project.id,
+                  reconnect: result?.reconnect_lsp_recommended !== false,
+                  ok: result?.ok !== false,
+                },
+              }),
+            )
           } catch {
-            // Analysis env refresh is best-effort; IntelliSense reconnect picks up later
+            // Analysis env refresh is best-effort; Package Manager can retry.
           }
         }}
       />

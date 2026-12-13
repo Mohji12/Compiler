@@ -33,6 +33,40 @@ APPROVED_EXECUTION_PACKAGES: dict[str, str] = {
     "requests": "2.31.0",
 }
 
+# Distribution name (PEP 503 / PyPI) → import / filesystem name used by Pyright.
+DISTRIBUTION_IMPORT_NAMES: dict[str, str] = {
+    "scikit-learn": "sklearn",
+    "pillow": "PIL",
+    "biopython": "Bio",
+}
+
+# Import / common alias → distribution name for catalogue lookup.
+IMPORT_TO_DISTRIBUTION: dict[str, str] = {
+    "sklearn": "scikit-learn",
+    "pil": "pillow",
+    "pillow": "pillow",
+    "bio": "biopython",
+}
+
+
+def normalize_distribution_name(name: str) -> str:
+    """PEP 503-ish normalize, then map import aliases to distribution names."""
+    import re
+
+    key = re.sub(r"[-_.]+", "-", (name or "").strip().lower())
+    return IMPORT_TO_DISTRIBUTION.get(key, key)
+
+
+def import_name_for_distribution(distribution: str) -> str:
+    key = normalize_distribution_name(distribution)
+    return DISTRIBUTION_IMPORT_NAMES.get(key, key.replace("-", "_"))
+
+
+def filesystem_folder_for_distribution(distribution: str) -> str:
+    """Top-level site-packages folder used for health probes."""
+    key = normalize_distribution_name(distribution)
+    return DISTRIBUTION_IMPORT_NAMES.get(key, key.replace("-", "_"))
+
 # POSIX paths as served to Pyright/Linux containers. Do not stringify Path("/")
 # on Windows — that becomes "\\opt\\..." and breaks extraPaths assertions/config.
 ANALYSIS_RUNTIME_ROOT_POSIX = "/opt/analysis-runtime"

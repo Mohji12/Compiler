@@ -100,6 +100,35 @@ export default function usePyrightIntelliSense({
       )
     }
 
+    let pendingPackageReconnect = false
+    let lastTypedAt = 0
+    const TYPING_GUARD_MS = 800
+
+    const reconnectForPackages = async () => {
+      if (cancelled) return
+      const live = sessionRef.current
+      if (!live) return
+      setStatus('indexing packages')
+      const text = editor.getModel()?.getValue() ?? value ?? ''
+      try {
+        live.dispose()
+        const next = new PyrightLspSession()
+        sessionRef.current = next
+        next.onStatus = (s) => {
+          if (!cancelled) setStatus(s)
+        }
+        next.onDiagnostics = session.onDiagnostics
+        next.onDisconnected = session.onDisconnected
+        await next.connect({ projectId })
+        if (cancelled) return
+        next.openDocument(text)
+        registerProviders()
+        setStatus('ready')
+      } catch {
+        if (!cancelled) setStatus('unavailable')
+      }
+    }
+
     ;(async () => {
       try {
         await session.connect({ projectId })
@@ -124,11 +153,17 @@ export default function usePyrightIntelliSense({
       if (model) {
         disposablesRef.current.push(
           model.onDidChangeContent(() => {
-            if (!session.ready) return
+            lastTypedAt = Date.now()
+            const live = sessionRef.current
+            if (!live?.ready) return
             if (debounceRef.current) clearTimeout(debounceRef.current)
             debounceRef.current = setTimeout(() => {
-              session.syncDocument(model.getValue())
+              live.syncDocument(model.getValue())
               setStatus('ready')
+              if (pendingPackageReconnect) {
+                pendingPackageReconnect = false
+                void reconnectForPackages()
+              }
             }, 120)
           }),
         )
@@ -138,12 +173,13 @@ export default function usePyrightIntelliSense({
         monaco.languages.registerCompletionItemProvider('python', {
           triggerCharacters: ['.', '"', "'"],
           provideCompletionItems: async (model, position, context) => {
-            if (!session.ready) return { suggestions: [] }
+            const live = sessionRef.current
+            if (!live?.ready) return { suggestions: [] }
             try {
               // Flush Monaco→Pyright before completion so position matches text.
               // Without this, trigger-on-`.` races the debounced didChange and
               // Pyright returns items=0 in ~2ms (EC2 Phase 15.16 evidence).
-              session.syncDocument(model.getValue())
+              live.syncDocument(model.getValue())
               const trigger =
                 context?.triggerCharacter ||
                 model.getValueInRange({
@@ -152,7 +188,7 @@ export default function usePyrightIntelliSense({
                   endLineNumber: position.lineNumber,
                   endColumn: position.column,
                 })
-              const items = await session.completion(
+              const items = await live.completion(
                 { line: position.lineNumber - 1, character: position.column - 1 },
                 trigger,
                 { timeoutMs: 12000 },
@@ -197,10 +233,11 @@ export default function usePyrightIntelliSense({
       disposablesRef.current.push(
         monaco.languages.registerHoverProvider('python', {
           provideHover: async (model, position) => {
-            if (!session.ready) return null
+            const live = sessionRef.current
+            if (!live?.ready) return null
             try {
-              session.syncDocument(model.getValue())
-              const result = await session.hover({
+              live.syncDocument(model.getValue())
+              const result = await live.hover({
                 line: position.lineNumber - 1,
                 character: position.column - 1,
               })
@@ -221,10 +258,11 @@ export default function usePyrightIntelliSense({
           signatureHelpTriggerCharacters: ['(', ','],
           signatureHelpRetriggerCharacters: [','],
           provideSignatureHelp: async (model, position) => {
-            if (!session.ready) return null
+            const live = sessionRef.current
+            if (!live?.ready) return null
             try {
-              session.syncDocument(model.getValue())
-              const result = await session.signatureHelp({
+              live.syncDocument(model.getValue())
+              const result = await live.signatureHelp({
                 line: position.lineNumber - 1,
                 character: position.column - 1,
               })
@@ -254,10 +292,11 @@ export default function usePyrightIntelliSense({
       disposablesRef.current.push(
         monaco.languages.registerDefinitionProvider('python', {
           provideDefinition: async (model, position) => {
-            if (!session.ready) return null
+            const live = sessionRef.current
+            if (!live?.ready) return null
             try {
-              session.syncDocument(model.getValue())
-              const result = await session.definition({
+              live.syncDocument(model.getValue())
+              const result = await live.definition({
                 line: position.lineNumber - 1,
                 character: position.column - 1,
               })
@@ -281,18 +320,30 @@ export default function usePyrightIntelliSense({
     }
 
     const onUnauthorized = () => {
-      session.dispose()
+      sessionRef.current?.dispose()
       if (!cancelled) setStatus('unauthorized')
     }
+    const onPackagesChanged = (event) => {
+      if (cancelled) return
+      if (event?.detail?.projectId && event.detail.projectId !== projectId) return
+      // Never tear down Pyright mid-keystroke — defer until typing debounce settles.
+      if (Date.now() - lastTypedAt < TYPING_GUARD_MS || debounceRef.current) {
+        pendingPackageReconnect = true
+        return
+      }
+      void reconnectForPackages()
+    }
     window.addEventListener('btccode:unauthorized', onUnauthorized)
+    window.addEventListener('btccode:packages-changed', onPackagesChanged)
 
     return () => {
       cancelled = true
       window.removeEventListener('btccode:unauthorized', onUnauthorized)
+      window.removeEventListener('btccode:packages-changed', onPackagesChanged)
       if (debounceRef.current) clearTimeout(debounceRef.current)
       disposablesRef.current.forEach((d) => d.dispose())
       disposablesRef.current = []
-      session.dispose()
+      sessionRef.current?.dispose()
       sessionRef.current = null
       monaco.editor.setModelMarkers(editor.getModel(), 'pyright', [])
     }

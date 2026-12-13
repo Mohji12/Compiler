@@ -31,6 +31,8 @@ from app.runtime.registry import (
     RUNTIME_PYTHON_ENHANCED,
     RUNTIME_PYTHON_STANDARD,
     get_runtime,
+    import_name_for_distribution,
+    normalize_distribution_name,
     runtime_for_python_version,
 )
 from app.services.audit_service import write_audit
@@ -40,7 +42,8 @@ _VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._+-]*$")
 
 
 def normalize_package_name(name: str) -> str:
-    return re.sub(r"[-_.]+", "-", name.strip().lower())
+    """Normalize to catalogue distribution name (maps sklearn → scikit-learn)."""
+    return normalize_distribution_name(name)
 
 
 def _slugify(value: str) -> str:
@@ -113,6 +116,43 @@ def ensure_default_runtimes(db: Session) -> None:
     db.commit()
 
 
+def list_preinstalled_packages() -> list[dict]:
+    """Authoritative Enhanced baked set with analysis/execution discovery."""
+    from app.runtime.environment_manager import environment_health, package_status
+
+    spec = get_runtime(RUNTIME_PYTHON_ENHANCED)
+    health = environment_health(spec)
+    present = set(health.baked_packages_present)
+    items: list[dict] = []
+    for name, version in sorted(spec.packages.items()):
+        avail = package_status(name, version, catalogue_available=True)
+        disk_ok = name in present if health.analysis_site_packages_present else None
+        items.append(
+            {
+                "name": name,
+                "normalized_name": normalize_package_name(name),
+                "version": version,
+                "import_name": import_name_for_distribution(name),
+                "summary": f"Preinstalled on Python Enhanced ({version})",
+                "description": (
+                    "Baked into the Enhanced analysis and execution images. "
+                    "IntelliSense works without locking this package into a project."
+                ),
+                "catalogue_available": True,
+                "runtime_preinstalled": True,
+                "analysis_available": avail.analysis_available,
+                "execution_available": bool(
+                    settings.enhanced_python_enabled and avail.execution_available
+                ),
+                "analysis_verified_on_disk": disk_ok,
+                "locked": False,
+                "status": "preinstalled",
+                "detail": avail.detail,
+            }
+        )
+    return items
+
+
 def get_runtime_compat(db: Session) -> dict:
     ensure_default_runtimes(db)
     runtimes = list(db.scalars(select(RuntimeEnvironment).order_by(RuntimeEnvironment.id)).all())
@@ -121,6 +161,9 @@ def get_runtime_compat(db: Session) -> dict:
         None,
     )
     enhanced_on = bool(enhanced and enhanced.execution_enabled and settings.enhanced_python_enabled)
+    from app.runtime.environment_manager import environment_health
+
+    health = environment_health(get_runtime(RUNTIME_PYTHON_ENHANCED))
     return {
         "python_versions": sorted({r.python_version for r in runtimes}),
         "judge0_language_id": 71,
@@ -135,8 +178,11 @@ def get_runtime_compat(db: Session) -> dict:
             "Execution availability requires Enhanced runtime enabled and a matching baked version.",
             "Arbitrary URLs, git repos, custom indexes and shell installs are rejected.",
             "Enhanced runtime is for trusted local/staging until production isolation review.",
+            "Preinstalled packages do not need reinstall for IntelliSense.",
         ],
         "runtimes": runtimes,
+        "preinstalled_packages": list_preinstalled_packages(),
+        "analysis_environment": health.as_dict(),
     }
 
 
@@ -154,54 +200,65 @@ def search_packages(
             Package.is_active.is_(True),
         )
     if query:
-        like = f"%{query.strip()}%"
+        raw = query.strip()
+        like = f"%{raw}%"
+        dist = normalize_package_name(raw)
         stmt = stmt.where(
             or_(
                 Package.name.ilike(like),
                 Package.normalized_name.ilike(like),
+                Package.normalized_name == dist,
                 Package.summary.ilike(like),
             )
         )
     packages = list(db.scalars(stmt.order_by(Package.name.asc())).unique().all())
     items = []
     for pkg in packages:
-        versions = [
-            v
-            for v in pkg.versions
-            if (not approved_only)
-            or (
-                v.approval_status == PackageApprovalStatus.approved.value
-                and not v.is_yanked
-            )
-        ]
-        versions.sort(key=lambda v: v.version, reverse=True)
-        primary = versions[0].version if versions else None
-        from app.runtime.environment_manager import package_status
-
-        avail = package_status(
-            pkg.name,
-            primary,
-            catalogue_available=pkg.approval_status == PackageApprovalStatus.approved.value,
-        )
-        items.append(
-            {
-                "id": pkg.id,
-                "name": pkg.name,
-                "normalized_name": pkg.normalized_name,
-                "summary": pkg.summary,
-                "description": pkg.description,
-                "home_page": pkg.home_page,
-                "approval_status": pkg.approval_status,
-                "is_active": pkg.is_active,
-                "pypi_project_url": pkg.pypi_project_url,
-                "versions": versions,
-                "catalogue_available": avail.catalogue_available,
-                "runtime_preinstalled": avail.runtime_preinstalled,
-                "analysis_available": avail.analysis_available,
-                "execution_available": avail.execution_available,
-            }
-        )
+        items.append(package_detail_dict(pkg, approved_only=approved_only))
     return {"items": items, "total": len(items)}
+
+
+def package_detail_dict(pkg: Package, *, approved_only: bool = True) -> dict:
+    from app.runtime.environment_manager import package_status
+
+    versions = [
+        v
+        for v in pkg.versions
+        if (not approved_only)
+        or (
+            v.approval_status == PackageApprovalStatus.approved.value
+            and not v.is_yanked
+        )
+    ]
+    versions.sort(key=lambda v: v.version, reverse=True)
+    primary = versions[0].version if versions else None
+    baked = enhanced_preinstalled_packages().get(normalize_package_name(pkg.name))
+    avail = package_status(
+        pkg.name,
+        baked or primary,
+        catalogue_available=pkg.approval_status == PackageApprovalStatus.approved.value,
+    )
+    return {
+        "id": pkg.id,
+        "name": pkg.name,
+        "normalized_name": pkg.normalized_name,
+        "import_name": import_name_for_distribution(pkg.name),
+        "summary": pkg.summary,
+        "description": pkg.description,
+        "home_page": pkg.home_page,
+        "approval_status": pkg.approval_status,
+        "is_active": pkg.is_active,
+        "pypi_project_url": pkg.pypi_project_url,
+        "versions": versions,
+        "catalogue_available": avail.catalogue_available,
+        "runtime_preinstalled": bool(baked),
+        "baked_version": baked,
+        "analysis_available": avail.analysis_available,
+        "execution_available": bool(
+            settings.enhanced_python_enabled and avail.execution_available
+        ),
+        "detail": avail.detail,
+    }
 
 
 def get_package_versions(db: Session, *, package_name: str) -> Package:
@@ -256,11 +313,14 @@ def _dependency_status_fields(project: PythonProject, dep: ProjectDependency) ->
         installation_status = "failed"
     else:
         installation_status = dep.status or "downloaded"
+    preinstalled = shared_ok
     return {
         "analysis_available": analysis_available,
         "execution_available": exec_ok,
         "installation_status": installation_status,
         "runtime_ready": exec_ok,
+        "runtime_preinstalled": preinstalled,
+        "import_name": import_name_for_distribution(pkg_name) if pkg_name else None,
         "compatibility": (
             "Matches Enhanced Python baked package set"
             if exec_ok
@@ -292,6 +352,8 @@ def _project_to_dict(project: PythonProject) -> dict:
                 "analysis_available": extra["analysis_available"],
                 "execution_available": extra["execution_available"],
                 "installation_status": extra["installation_status"],
+                "runtime_preinstalled": extra["runtime_preinstalled"],
+                "import_name": extra.get("import_name"),
                 "compatibility": extra["compatibility"],
             }
         )
@@ -564,8 +626,17 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
         else:
             selected = sorted(candidates, key=lambda v: v.version, reverse=True)[0]
 
-        # Simple conflict: same package already locked to a different version is replaced
-        # Transitive conflicts: declare unresolved for packages with unmet declared deps
+        # Baked Enhanced pins must not be replaced with incompatible versions —
+        # that would route overlay pip against packages already on the shared
+        # analysis path and break IntelliSense / execution expectations.
+        baked_pin = enhanced_preinstalled_packages().get(pkg.normalized_name)
+        if baked_pin and selected.version != baked_pin:
+            raise ValueError(
+                f"{pkg.name}=={selected.version} conflicts with the Enhanced baked pin "
+                f"{pkg.name}=={baked_pin}. Use the preinstalled version, or skip locking — "
+                "IntelliSense already resolves baked packages without a project dependency."
+            )
+
         conflicts = []
         declared = (selected.dependencies_json or {}).get("requires") or []
         project = db.scalar(
@@ -575,19 +646,31 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
             )
             .where(PythonProject.id == job.project_id)
         )
+        previous_lock = dict(project.lockfile_json or {}) if project else {}
+        previous_dep = None
         installed = {
             d.package.normalized_name: d.locked_version
             for d in (project.dependencies if project else [])
             if d.package
         }
+        baked = enhanced_preinstalled_packages()
         for req in declared:
-            # req like "numpy>=1.0" — only warn, do not auto-install transitive
+            # req like "numpy>=1.0" — never auto-install transitive packages
             base = re.split(r"[<>=!~]", req, maxsplit=1)[0].strip()
-            if base and normalize_package_name(base) not in installed and normalize_package_name(base) != pkg.normalized_name:
-                conflicts.append(
-                    f"Declared dependency '{req}' is not locked in this project; "
-                    "add it explicitly from the approved catalogue."
-                )
+            if not base:
+                continue
+            base_key = normalize_package_name(base)
+            if base_key == pkg.normalized_name:
+                continue
+            if base_key in installed:
+                continue
+            if base_key in baked:
+                # Satisfied by shared Enhanced bake — no project lock required.
+                continue
+            conflicts.append(
+                f"Declared dependency '{req}' is not locked in this project; "
+                "add it explicitly from the approved catalogue if IntelliSense/execution needs it."
+            )
 
         runtime_ready = _is_runtime_ready(db, selected)
         existing = next(
@@ -595,6 +678,35 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
             None,
         )
         if existing:
+            previous_dep = {
+                "package_version_id": existing.package_version_id,
+                "requested_version": existing.requested_version,
+                "locked_version": existing.locked_version,
+                "runtime_ready": existing.runtime_ready,
+                "status": existing.status,
+            }
+            # Duplicate lock of the same version — idempotent success.
+            if existing.locked_version == selected.version:
+                job.package_id = pkg.id
+                job.package_version_id = selected.id
+                job.runtime_ready = runtime_ready
+                job.status = InstallJobStatus.succeeded.value
+                job.message = (
+                    f"{pkg.name}=={selected.version} already locked in project manifest."
+                )
+                job.details = {
+                    **details,
+                    "locked_version": selected.version,
+                    "warnings": [],
+                    "runtime_ready": runtime_ready,
+                    "pip_executed": False,
+                    "duplicate": True,
+                }
+                job.finished_at = utcnow()
+                db.add(job)
+                db.commit()
+                db.refresh(job)
+                return job
             existing.package_version_id = selected.id
             existing.requested_version = selected.version
             existing.locked_version = selected.version
@@ -634,16 +746,19 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
             job.status = InstallJobStatus.conflict.value
             job.message = (
                 f"Locked {pkg.name}=={selected.version} with dependency warnings. "
-                "Package is NOT importable in Judge0 until the enhanced runtime is enabled."
+                + "; ".join(conflicts[:3])
             )
         else:
             job.status = InstallJobStatus.succeeded.value
             job.message = (
                 f"Locked {pkg.name}=={selected.version} in project manifest. "
                 + (
-                    "Runtime-ready."
+                    "Runtime-ready on Python Enhanced."
                     if runtime_ready
-                    else "Not runtime-ready: enhanced Python executor is disabled; imports will fail on Judge0."
+                    else (
+                        "Analysis overlay required; not executable on the Enhanced baked set "
+                        "or Enhanced runtime is disabled."
+                    )
                 )
             )
         job.details = {
@@ -652,6 +767,9 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
             "warnings": conflicts,
             "runtime_ready": runtime_ready,
             "pip_executed": False,
+            "previous_lockfile": previous_lock,
+            "previous_dependency": previous_dep,
+            "reconnect_lsp_recommended": True,
         }
         job.finished_at = utcnow()
         db.add(job)
@@ -676,6 +794,7 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
         job.status = InstallJobStatus.failed.value
         job.message = str(exc)
         job.finished_at = utcnow()
+        job.details = {**(job.details or {}), "pip_executed": False, "rolled_back": True}
         db.add(job)
         db.commit()
         db.refresh(job)

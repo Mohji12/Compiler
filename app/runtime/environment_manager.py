@@ -19,7 +19,9 @@ from app.runtime.registry import (
     ANALYSIS_SITE_PACKAGES_POSIX,
     RUNTIME_PYTHON_ENHANCED,
     RUNTIME_PYTHON_STANDARD,
+    filesystem_folder_for_distribution,
     get_runtime,
+    normalize_distribution_name,
     normalize_runtime_id,
     runtime_for_python_version,
 )
@@ -231,12 +233,7 @@ def environment_health(spec: RuntimeSpec | None = None) -> EnvironmentHealth:
     missing: list[str] = []
     if spec.packages and site.is_dir():
         for name in spec.packages:
-            # import names: scikit-learn → sklearn, pillow → PIL, biopython → Bio
-            folder = {
-                "scikit-learn": "sklearn",
-                "pillow": "PIL",
-                "biopython": "Bio",
-            }.get(name, name.replace("-", "_"))
+            folder = filesystem_folder_for_distribution(name)
             if (site / folder).exists() or list(site.glob(f"{folder}-*")):
                 present.append(name)
             else:
@@ -274,8 +271,8 @@ def package_status(
     catalogue_available: bool = True,
 ) -> PackageAvailability:
     spec = get_runtime(RUNTIME_PYTHON_ENHANCED)
-    key = name.strip().lower().replace("_", "-")
-    baked = spec.packages.get(key) or spec.packages.get(name.strip().lower())
+    key = normalize_distribution_name(name)
+    baked = spec.packages.get(key)
     runtime_preinstalled = bool(baked) and (version is None or version == baked)
     analysis = runtime_preinstalled  # shared analysis env carries the baked set
     execution = runtime_preinstalled
