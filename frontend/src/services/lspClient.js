@@ -51,6 +51,9 @@ export class PyrightLspSession {
     this.onDiagnostics = null
     this.documentVersion = 1
     this._lastSyncedText = null
+    this._completionSeq = 0
+    this._reconnectAttempts = 0
+    this.onDisconnected = null
   }
 
   setStatus(next) {
@@ -75,9 +78,13 @@ export class PyrightLspSession {
       this.ws = socket
       socket.onopen = () => resolve()
       socket.onerror = () => reject(new Error('WebSocket connection failed'))
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         this.ready = false
         this.setStatus('disconnected')
+        if (event?.code === 4401) {
+          this.setStatus('unauthorized')
+        }
+        this.onDisconnected?.(event?.code)
       }
       socket.onmessage = (event) => this._onMessage(event.data)
     })
@@ -314,6 +321,7 @@ export class PyrightLspSession {
   async completion(position, triggerCharacter, options = {}) {
     if (this._completionAbort) this._completionAbort.abort()
     this._completionAbort = new AbortController()
+    const seq = ++this._completionSeq
     const trigger =
       typeof triggerCharacter === 'string' && triggerCharacter.length === 1
         ? triggerCharacter
@@ -332,11 +340,12 @@ export class PyrightLspSession {
       signal,
     })
     let { items, isIncomplete } = this._completionItems(result)
+    if (seq !== this._completionSeq) return []
     // Pyright can answer instantly with isIncomplete+[] right after didChange.
     // One short retry matches real analysis without inventing suggestions.
-    if (!items.length && isIncomplete && !signal.aborted) {
+    if (!items.length && isIncomplete && !signal.aborted && seq === this._completionSeq) {
       await new Promise((r) => setTimeout(r, 350))
-      if (!signal.aborted) {
+      if (!signal.aborted && seq === this._completionSeq) {
         result = await this.request('textDocument/completion', params, {
           timeoutMs,
           signal,
@@ -344,6 +353,7 @@ export class PyrightLspSession {
         ;({ items } = this._completionItems(result))
       }
     }
+    if (seq !== this._completionSeq) return []
     return items
   }
 

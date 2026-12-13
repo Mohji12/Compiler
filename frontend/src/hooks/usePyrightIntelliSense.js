@@ -52,6 +52,23 @@ export default function usePyrightIntelliSense({
     session.onStatus = (next) => {
       if (!cancelled) setStatus(next)
     }
+    session.onDisconnected = (code) => {
+      if (cancelled || code === 4401) return
+      if (session._reconnectAttempts >= 1) return
+      session._reconnectAttempts += 1
+      setTimeout(async () => {
+        if (cancelled) return
+        try {
+          await session.connect({ projectId })
+          if (cancelled) return
+          const text = editor.getModel()?.getValue() ?? value ?? ''
+          session.openDocument(text)
+          setStatus('ready')
+        } catch {
+          if (!cancelled) setStatus('unavailable')
+        }
+      }, 800)
+    }
     session.onDiagnostics = (params) => {
       if (cancelled) return
       const items = (params?.diagnostics || []).map((d) => ({
@@ -158,6 +175,13 @@ export default function usePyrightIntelliSense({
                     ? toMonacoRange(monaco, item.textEdit.range)
                     : range,
                   sortText: item.sortText,
+                  additionalTextEdits: (item.additionalTextEdits || [])
+                    .map((edit) => {
+                      const rng = toMonacoRange(monaco, edit.range)
+                      if (!rng) return null
+                      return { range: rng, text: edit.newText || '' }
+                    })
+                    .filter(Boolean),
                 })),
               }
             } catch (err) {
@@ -226,10 +250,45 @@ export default function usePyrightIntelliSense({
           },
         }),
       )
+
+      disposablesRef.current.push(
+        monaco.languages.registerDefinitionProvider('python', {
+          provideDefinition: async (model, position) => {
+            if (!session.ready) return null
+            try {
+              session.syncDocument(model.getValue())
+              const result = await session.definition({
+                line: position.lineNumber - 1,
+                character: position.column - 1,
+              })
+              const locs = Array.isArray(result) ? result : result ? [result] : []
+              return locs
+                .map((loc) => {
+                  const target = loc.range || loc.targetRange
+                  if (!target) return null
+                  return {
+                    uri: model.uri,
+                    range: toMonacoRange(monaco, target),
+                  }
+                })
+                .filter(Boolean)
+            } catch {
+              return null
+            }
+          },
+        }),
+      )
     }
+
+    const onUnauthorized = () => {
+      session.dispose()
+      if (!cancelled) setStatus('unauthorized')
+    }
+    window.addEventListener('btccode:unauthorized', onUnauthorized)
 
     return () => {
       cancelled = true
+      window.removeEventListener('btccode:unauthorized', onUnauthorized)
       if (debounceRef.current) clearTimeout(debounceRef.current)
       disposablesRef.current.forEach((d) => d.dispose())
       disposablesRef.current = []

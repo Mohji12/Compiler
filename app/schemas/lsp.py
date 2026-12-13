@@ -30,6 +30,9 @@ class LspStatusResponse(BaseModel):
     shared_site_packages: List[str] = Field(default_factory=list)
     enhanced_python_version: Optional[str] = None
     standard_python_version: Optional[str] = None
+    environment: Optional[dict[str, Any]] = None
+
+    model_config = {"extra": "allow"}
 
 
 class LspRefreshResponse(BaseModel):

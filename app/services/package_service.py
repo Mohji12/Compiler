@@ -31,6 +31,7 @@ from app.runtime.registry import (
     RUNTIME_PYTHON_ENHANCED,
     RUNTIME_PYTHON_STANDARD,
     get_runtime,
+    runtime_for_python_version,
 )
 from app.services.audit_service import write_audit
 
@@ -174,6 +175,14 @@ def search_packages(
             )
         ]
         versions.sort(key=lambda v: v.version, reverse=True)
+        primary = versions[0].version if versions else None
+        from app.runtime.environment_manager import package_status
+
+        avail = package_status(
+            pkg.name,
+            primary,
+            catalogue_available=pkg.approval_status == PackageApprovalStatus.approved.value,
+        )
         items.append(
             {
                 "id": pkg.id,
@@ -186,6 +195,10 @@ def search_packages(
                 "is_active": pkg.is_active,
                 "pypi_project_url": pkg.pypi_project_url,
                 "versions": versions,
+                "catalogue_available": avail.catalogue_available,
+                "runtime_preinstalled": avail.runtime_preinstalled,
+                "analysis_available": avail.analysis_available,
+                "execution_available": avail.execution_available,
             }
         )
     return {"items": items, "total": len(items)}
@@ -321,18 +334,18 @@ def create_project(db: Session, *, user: User, payload: dict) -> dict:
         n += 1
         slug = f"{slug_base}-{n}"
 
-    standard = db.scalar(
-        select(RuntimeEnvironment).where(
-            RuntimeEnvironment.slug == "judge0-python-3.8.1-standard"
-        )
+    python_version = payload.get("python_version") or ENHANCED_PYTHON_VERSION
+    spec = runtime_for_python_version(python_version)
+    runtime_row = db.scalar(
+        select(RuntimeEnvironment).where(RuntimeEnvironment.slug == spec.db_slug)
     )
     project = PythonProject(
         owner_user_id=user.id,
         name=name,
         slug=slug,
         description=payload.get("description"),
-        runtime_environment_id=standard.id if standard else None,
-        python_version=payload.get("python_version") or ENHANCED_PYTHON_VERSION,
+        runtime_environment_id=runtime_row.id if runtime_row else None,
+        python_version=python_version,
         judge0_language_id=71,
         source_code=payload.get("source_code") if settings.retain_source_code else payload.get("source_code"),
         lockfile_json={"packages": {}, "analysis_ready": False},
@@ -395,6 +408,27 @@ def delete_project(db: Session, *, user: User, project_id: int) -> dict:
         details={"slug": project.slug},
     )
     return {"id": project_id, "deleted": True}
+
+
+def _rewrite_analysis_config(project: PythonProject) -> None:
+    """Refresh tenant pyrightconfig after lockfile changes (no user code execution)."""
+    from app.logger import logger
+    from app.services import lsp_service
+
+    try:
+        workspace = lsp_service.workspace_for(project.owner_user_id, project.id)
+        spec = runtime_for_python_version(project.python_version)
+        lsp_service.ensure_workspace_config(
+            workspace,
+            python_version=project.python_version,
+            runtime_id=spec.id,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "analysis config rewrite failed project=%s err=%s",
+            project.id,
+            type(exc).__name__,
+        )
 
 
 def _rebuild_lockfile(project: PythonProject) -> dict:
@@ -636,6 +670,7 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
         )
         db.commit()
         db.refresh(job)
+        _rewrite_analysis_config(project)
         return job
     except ValueError as exc:
         job.status = InstallJobStatus.failed.value
@@ -689,6 +724,7 @@ def remove_dependency(
     )
     db.add(job)
     db.commit()
+    _rewrite_analysis_config(project)
     return get_project(db, user=user, project_id=project_id)
 
 

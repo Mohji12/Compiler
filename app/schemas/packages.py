@@ -47,6 +47,10 @@ class PackageResponse(BaseModel):
     is_active: bool
     pypi_project_url: Optional[str] = None
     versions: List[PackageVersionResponse] = Field(default_factory=list)
+    catalogue_available: bool = True
+    runtime_preinstalled: bool = False
+    analysis_available: bool = False
+    execution_available: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -186,28 +186,18 @@ def analysis_interpreter_path() -> Optional[str]:
 
 
 def pyright_subprocess_env() -> dict[str, str]:
-    """Run Pyright with the analysis interpreter first on PATH.
+    from app.runtime.environment_manager import pyright_process_env
 
-    FastAPI's image PATH starts with /opt/venv/bin (no numpy/pandas). Pyright
-    discovers `python` from PATH; pointing it at analysis-runtime makes
-    third-party imports resolve even before extraPaths are applied.
-    """
-    env = os.environ.copy()
-    bindir = ANALYSIS_RUNTIME_ROOT / "bin"
-    if not bindir.is_dir():
-        bindir = ANALYSIS_RUNTIME_ROOT / "Scripts"
-    if bindir.is_dir():
-        env["PATH"] = f"{bindir}{os.pathsep}{env.get('PATH', '')}"
-    return env
+    return pyright_process_env()
 
 
 def extra_paths_for_workspace(workspace: Path) -> list[str]:
-    """Shared analysis roots plus any real project overlay site-packages."""
-    paths: list[str] = []
-    for path in [*shared_site_package_paths(), *project_overlay_site_package_paths(workspace)]:
-        if path not in paths:
-            paths.append(path)
-    return paths
+    """Shared analysis roots plus overlay, including canonical Enhanced extraPaths."""
+    from app.runtime.environment_manager import resolve_import_paths, resolve_runtime
+
+    spec = resolve_runtime()
+    _top, env_paths = resolve_import_paths(workspace, spec)
+    return env_paths
 
 
 def configuration_item_result(
@@ -312,87 +302,12 @@ def ensure_workspace_config(
     python_version: str | None = None,
     runtime_id: str | None = None,
 ) -> dict[str, Any]:
-    """Write/overwrite pyrightconfig.json from runtime-aware Python version + shared paths.
+    """Write/overwrite pyrightconfig.json via the environment manager."""
+    from app.runtime.environment_manager import write_pyright_config
 
-    Always sets **top-level** ``extraPaths`` for Enhanced (and whenever the shared
-    analysis root exists). Nested ``executionEnvironments[].extraPaths`` keeps the
-    shared root plus any project overlay site-packages. Rewrites on ticket, session,
-    refresh, and workspace refresh scripts so manual edits are not required and
-    restarts never drop the global shared path.
-    """
-    full_version = resolve_analysis_python_version(python_version, runtime_id=runtime_id)
-    py_mm = major_minor_python_version(full_version)
-    resolved_runtime = (
-        get_runtime(runtime_id).id
-        if runtime_id
-        else runtime_for_python_version(full_version).id
+    return write_pyright_config(
+        workspace, runtime_id=runtime_id, python_version=python_version
     )
-    shared = shared_site_package_paths()
-    overlay = project_overlay_site_package_paths(workspace)
-    # Top-level: shared analysis deps only (Pyright resolves imports from here).
-    # Required for Enhanced IntelliSense; also applied when shared root is present
-    # so baked packages remain analyzable without per-project reinstall.
-    top_level_extra = list(shared)
-    # Execution env: shared + project-specific overlay packages.
-    env_extra: list[str] = []
-    for path in [*shared, *overlay]:
-        if path not in env_extra:
-            env_extra.append(path)
-    env_block: dict[str, Any] = {"root": "."}
-    if env_extra:
-        env_block["extraPaths"] = env_extra
-
-    # IMPORTANT: do NOT set venv/venvPath to ".analysis-venv" for the language
-    # server. Pyright-langserver can block indefinitely on textDocument/completion
-    # when that venv is empty/partial (confirmed locally: initialize OK, completion
-    # never returns). Overlay site-packages are exposed via extraPaths instead;
-    # the venv still exists for pip installs by the package worker.
-    config: dict[str, Any] = {
-        "pythonVersion": py_mm,
-        "typeCheckingMode": "basic",
-        "useLibraryCodeForTypes": True,
-        "reportMissingImports": True,
-        "reportMissingModuleSource": "warning",
-        # Keep pip overlay trees out of the program — they are import roots via extraPaths.
-        "exclude": [
-            "**/.analysis-venv",
-            "**/.analysis-venv/**",
-            "**/__pycache__",
-            "**/.analysis-meta.json",
-        ],
-        "executionEnvironments": [env_block],
-    }
-    # Permanent: top-level extraPaths must survive every rewrite (EC2 confirmed need).
-    if top_level_extra:
-        config["extraPaths"] = top_level_extra
-    elif py_mm.startswith("3.11"):
-        logger.warning(
-            "LSP workspace %s missing shared analysis site-packages "
-            "(expected %s); numpy/pandas imports will be unresolved",
-            workspace,
-            DEFAULT_SHARED_SITE_PACKAGES,
-        )
-
-    meta = {
-        "analysis_python_full": full_version,
-        "runtime_id": resolved_runtime,
-        "shared_extra_paths": shared,
-        "overlay_extra_paths": overlay,
-        "top_level_extra_paths": top_level_extra,
-        "venv_keys_omitted": True,
-    }
-    (workspace / "pyrightconfig.json").write_text(
-        json.dumps(config, indent=2),
-        encoding="utf-8",
-    )
-    (workspace / ".analysis-meta.json").write_text(
-        json.dumps(meta, indent=2),
-        encoding="utf-8",
-    )
-    main = workspace / "main.py"
-    if not main.exists():
-        main.write_text("# btcCode Studio analysis buffer\n", encoding="utf-8")
-    return config
 
 
 def ensure_analysis_venv(workspace: Path) -> Path:
@@ -609,6 +524,8 @@ def consume_ticket(ticket: str) -> LspTicket:
 
 
 def lsp_status() -> dict[str, Any]:
+    from app.runtime.environment_manager import environment_health
+
     return {
         "enabled": True,
         "pyright_available": _pyright_available(),
@@ -625,6 +542,7 @@ def lsp_status() -> dict[str, Any]:
             "Project-specific overlays install only non-baked locked packages into .analysis-venv.",
             "Execution of third-party imports still requires the Enhanced runtime baked set.",
         ],
+        "environment": environment_health().as_dict(),
     }
 
 
