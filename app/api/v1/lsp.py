@@ -44,13 +44,22 @@ def _gateway_handle_server_request(
     *,
     root_uri: str,
     project_id: int,
+    extra_paths: list[str] | None = None,
+    python_path: str | None = None,
 ) -> Any:
     """Answer Pyright server→client requests in the gateway so the LS never blocks."""
     if method == "workspace/configuration":
         items = (params or {}).get("items") or []
-        # Return empty objects (no client overrides). Bare null can clear
-        # python.analysis settings and wipe file-based extraPaths / interpreter.
-        return [{} for _ in items]
+        # Returning null/{} for python.analysis.extraPaths overrides pyrightconfig
+        # with an empty search path — numpy/pandas then complete in ~1ms with 0 items.
+        return [
+            lsp_service.configuration_item_result(
+                item if isinstance(item, dict) else {},
+                extra_paths=extra_paths or [],
+                python_path=python_path,
+            )
+            for item in items
+        ]
     if method == "workspace/workspaceFolders":
         return [{"uri": root_uri, "name": f"project-{project_id}"}]
     if method in {"window/workDoneProgress/create", "client/registerCapability"}:
@@ -124,6 +133,8 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
     reader = lsp_service.LspFrameReader(session.process.stdout)
     root_uri = session.workspace.as_uri()
     document_uri = (session.workspace / "main.py").as_uri()
+    extra_paths = lsp_service.extra_paths_for_workspace(session.workspace)
+    python_path = lsp_service.analysis_interpreter_path()
     pending_started: dict[Any, float] = {}
     stdin_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue()
     outbound_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue(
@@ -221,6 +232,8 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                         message.get("params"),
                         root_uri=root_uri,
                         project_id=session.project_id,
+                        extra_paths=extra_paths,
+                        python_path=python_path,
                     )
                     response = {"jsonrpc": "2.0", "id": msg_id, "result": result}
                     _diag("pyright->gateway(server-req)", message, handled="1")
@@ -293,6 +306,8 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 "workspace": str(session.workspace),
                 "rootUri": root_uri,
                 "documentUri": document_uri,
+                "extraPaths": extra_paths,
+                "pythonPath": python_path,
             },
         }
     )
@@ -335,6 +350,15 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 workspace_caps.pop("configuration", None)
                 if not workspace_caps:
                     caps.pop("workspace", None)
+                opts = params.get("initializationOptions")
+                if not isinstance(opts, dict):
+                    opts = {}
+                    params["initializationOptions"] = opts
+                if extra_paths:
+                    opts["extraPaths"] = extra_paths
+                    opts["autoSearchPaths"] = True
+                if python_path:
+                    opts["pythonPath"] = python_path
                 # Gateway still answers workspace/configuration if Pyright asks.
 
             if method == "textDocument/didChange":

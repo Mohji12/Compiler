@@ -637,12 +637,18 @@ def test_b_websocket_numpy_pandas_completions(tmp_path: Path, monkeypatch):
     # Minimal importable packages so Pyright resolves attributes from library code.
     (shared / "numpy").mkdir(parents=True)
     (shared / "numpy" / "__init__.py").write_text(
-        "def mean(a):\n    ...\n\ndef array(a):\n    ...\n",
+        "def mean(a):\n    ...\n\ndef array(a):\n    ...\n\ndef zeros(shape):\n    ...\n",
         encoding="utf-8",
     )
     (shared / "pandas").mkdir(parents=True)
     (shared / "pandas" / "__init__.py").write_text(
         "class DataFrame:\n    pass\n\ndef read_csv(path):\n    ...\n",
+        encoding="utf-8",
+    )
+    (shared / "sklearn" / "linear_model").mkdir(parents=True)
+    (shared / "sklearn" / "__init__.py").write_text("", encoding="utf-8")
+    (shared / "sklearn" / "linear_model" / "__init__.py").write_text(
+        "class LinearRegression:\n    pass\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("ANALYSIS_SITE_PACKAGES", str(shared))
@@ -680,6 +686,7 @@ def test_b_websocket_numpy_pandas_completions(tmp_path: Path, monkeypatch):
 
         np_source = "import numpy as np\nx = np.\n"
         pd_source = "import pandas as pd\nx = pd.\n"
+        sk_source = "from sklearn import linear_model\nx = linear_model.\n"
 
         async def _complete(source: str, needle: tuple[str, ...]) -> list[str]:
             # Fresh ticket per document to avoid cross-talk.
@@ -776,8 +783,9 @@ def test_b_websocket_numpy_pandas_completions(tmp_path: Path, monkeypatch):
                         return labels
                 raise AssertionError(f"no completion for {needle}")
 
-        asyncio.run(_complete(np_source, ("mean", "array")))
+        asyncio.run(_complete(np_source, ("mean", "array", "zeros")))
         asyncio.run(_complete(pd_source, ("DataFrame", "read_csv")))
+        asyncio.run(_complete(sk_source, ("LinearRegression",)))
         # Ticket already consumed above; first ticket unused is fine.
         _ = ticket
     finally:

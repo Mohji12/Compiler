@@ -66,8 +66,8 @@ def test_ensure_workspace_config_writes_enhanced_python_version(
     assert "venv" not in written
     assert "venvPath" not in written
     assert "executionEnvironments" in written
-    assert written["extraPaths"] == [str(shared.resolve())]
-    assert written["executionEnvironments"][0]["extraPaths"] == [str(shared.resolve())]
+    assert str(shared.resolve()) in written["extraPaths"]
+    assert str(shared.resolve()) in written["executionEnvironments"][0]["extraPaths"]
 
 
 def test_ensure_workspace_config_preserves_standard_python(tmp_path: Path):
@@ -92,7 +92,7 @@ def test_top_level_extra_paths_survive_repeated_rewrites(tmp_path: Path, monkeyp
         python_version="3.11.11",
         runtime_id="python-enhanced",
     )
-    assert first.get("extraPaths") == [str(shared.resolve())]
+    assert str(shared.resolve()) in first.get("extraPaths", [])
 
     # Simulate operator manual edit + subsequent backend rewrite (ticket / session).
     manual = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
@@ -105,9 +105,9 @@ def test_top_level_extra_paths_survive_repeated_rewrites(tmp_path: Path, monkeyp
             python_version="3.11.11",
             runtime_id="python-enhanced",
         )
-        assert rewritten["extraPaths"] == [str(shared.resolve())]
+        assert str(shared.resolve()) in rewritten["extraPaths"]
         disk = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
-        assert disk["extraPaths"] == [str(shared.resolve())]
+        assert str(shared.resolve()) in disk["extraPaths"]
         assert "extraPaths" in disk["executionEnvironments"][0]
         assert str(shared.resolve()) in disk["executionEnvironments"][0]["extraPaths"]
 
@@ -121,13 +121,15 @@ def test_project_overlay_extra_paths_merged_into_execution_env(
     workspace = tmp_path / "ws"
     overlay = workspace / ".analysis-venv" / "lib" / "python3.11" / "site-packages"
     overlay.mkdir(parents=True)
+    (overlay / "overlaypkg").mkdir()
+    (overlay / "overlaypkg" / "__init__.py").write_text("", encoding="utf-8")
 
     cfg = lsp_service.ensure_workspace_config(
         workspace,
         python_version="3.11.11",
         runtime_id="python-enhanced",
     )
-    assert cfg["extraPaths"] == [str(shared.resolve())]
+    assert str(shared.resolve()) in cfg["extraPaths"]
     env_paths = cfg["executionEnvironments"][0]["extraPaths"]
     assert str(shared.resolve()) in env_paths
     assert str(overlay.resolve()) in env_paths
@@ -231,3 +233,29 @@ def test_lsp_status_reports_shared_analysis_fields():
     assert "shared_analysis" in data
     assert data["enhanced_python_version"] == ENHANCED_PYTHON_VERSION
     assert data["standard_python_version"] == "3.8.1"
+
+
+def test_configuration_item_keeps_extra_paths():
+    extra = ["/opt/analysis-runtime/lib/python3.11/site-packages"]
+    py = "/opt/analysis-runtime/bin/python"
+    assert (
+        lsp_service.configuration_item_result(
+            {"section": "python.analysis.extraPaths"},
+            extra_paths=extra,
+            python_path=py,
+        )
+        == extra
+    )
+    python_section = lsp_service.configuration_item_result(
+        {"section": "python"},
+        extra_paths=extra,
+        python_path=py,
+    )
+    assert python_section["pythonPath"] == py
+    assert python_section["analysis"]["extraPaths"] == extra
+    analysis = lsp_service.configuration_item_result(
+        {"section": "python.analysis"},
+        extra_paths=extra,
+        python_path=py,
+    )
+    assert analysis["extraPaths"] == extra

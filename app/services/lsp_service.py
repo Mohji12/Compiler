@@ -38,6 +38,7 @@ STANDARD_PYTHON_VERSION = RUNTIME_PROFILES[RUNTIME_PYTHON_STANDARD]["python_vers
 DEFAULT_SHARED_SITE_PACKAGES = Path(
     "/opt/analysis-runtime/lib/python3.11/site-packages"
 )
+ANALYSIS_RUNTIME_ROOT = Path("/opt/analysis-runtime")
 
 
 @dataclass
@@ -161,10 +162,79 @@ def shared_site_package_paths() -> list[str]:
         if not _is_server_controlled_analysis_path(path):
             logger.warning("Ignoring non-approved analysis path: %s", path)
             continue
+        # Prefer the operator-configured path string so pyrightconfig always
+        # contains /opt/analysis-runtime/... rather than a resolved symlink.
+        configured = candidate
         resolved = str(path.resolve())
-        if resolved not in paths:
-            paths.append(resolved)
+        for entry in (configured, resolved):
+            if entry not in paths:
+                paths.append(entry)
     return paths
+
+
+def analysis_interpreter_path() -> Optional[str]:
+    """Python binary that has the shared Enhanced packages (not FastAPI /opt/venv)."""
+    for candidate in (
+        ANALYSIS_RUNTIME_ROOT / "bin" / "python",
+        ANALYSIS_RUNTIME_ROOT / "bin" / "python3",
+        ANALYSIS_RUNTIME_ROOT / "Scripts" / "python.exe",
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def pyright_subprocess_env() -> dict[str, str]:
+    """Run Pyright with the analysis interpreter first on PATH.
+
+    FastAPI's image PATH starts with /opt/venv/bin (no numpy/pandas). Pyright
+    discovers `python` from PATH; pointing it at analysis-runtime makes
+    third-party imports resolve even before extraPaths are applied.
+    """
+    env = os.environ.copy()
+    bindir = ANALYSIS_RUNTIME_ROOT / "bin"
+    if not bindir.is_dir():
+        bindir = ANALYSIS_RUNTIME_ROOT / "Scripts"
+    if bindir.is_dir():
+        env["PATH"] = f"{bindir}{os.pathsep}{env.get('PATH', '')}"
+    return env
+
+
+def extra_paths_for_workspace(workspace: Path) -> list[str]:
+    """Shared analysis roots plus any real project overlay site-packages."""
+    paths: list[str] = []
+    for path in [*shared_site_package_paths(), *project_overlay_site_package_paths(workspace)]:
+        if path not in paths:
+            paths.append(path)
+    return paths
+
+
+def configuration_item_result(
+    item: dict[str, Any],
+    *,
+    extra_paths: list[str],
+    python_path: str | None,
+) -> Any:
+    """Answer one workspace/configuration item without wiping extraPaths."""
+    section = str(item.get("section") or "")
+    analysis_block = {
+        "extraPaths": list(extra_paths),
+        "useLibraryCodeForTypes": True,
+        "autoSearchPaths": True,
+    }
+    if section in {"python.analysis.extraPaths", "python.autoComplete.extraPaths"}:
+        return list(extra_paths)
+    if section in {"python.pythonPath", "python.defaultInterpreterPath"}:
+        return python_path
+    if section == "python.analysis":
+        return analysis_block
+    if section == "python":
+        result: dict[str, Any] = {"analysis": analysis_block}
+        if python_path:
+            result["pythonPath"] = python_path
+            result["defaultInterpreterPath"] = python_path
+        return result
+    return {}
 
 
 def _overlay_site_packages_has_user_libs(site_packages: Path) -> bool:
@@ -621,6 +691,7 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=str(workspace),
+        env=pyright_subprocess_env(),
         limit=1024 * 1024,
     )
     # Fail fast if the process exits before we can speak LSP (broken binary/path).

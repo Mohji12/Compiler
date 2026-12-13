@@ -28,8 +28,11 @@ COPY enhanced-python-executor/requirements-runtime.txt /tmp/requirements-runtime
 COPY language-server/requirements-analysis-stubs.txt /tmp/requirements-analysis-stubs.txt
 RUN python -m venv /opt/analysis-runtime \
     && /opt/analysis-runtime/bin/pip install --upgrade pip \
-    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-runtime.txt \
-    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-analysis-stubs.txt \
+    && /opt/analysis-runtime/bin/pip install --no-cache-dir \
+         -r /tmp/requirements-runtime.txt \
+         -r /tmp/requirements-analysis-stubs.txt \
+    && /opt/analysis-runtime/bin/pip check \
+    && /opt/analysis-runtime/bin/python -c "import numpy, pandas, scipy, sklearn; assert numpy.__version__.startswith('1.24')" \
     && find /opt/analysis-runtime -type d -name '__pycache__' -prune -exec rm -rf {} +
 
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime

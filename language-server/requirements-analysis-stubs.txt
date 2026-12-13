@@ -1,7 +1,10 @@
 # Type stubs / stub packages for Pyright IntelliSense over the shared analysis env.
 # Keep aligned with enhanced-python-executor/requirements-runtime.txt pins.
+#
+# pandas-stubs==2.0.3.230814 is intentionally omitted: it is not installable
+# alongside numpy==1.24.4 / pandas==2.0.3 (pip check / resolver conflicts).
+# Pyright uses pandas library code (useLibraryCodeForTypes) instead.
 types-requests==2.31.0.20240406
-pandas-stubs==2.0.3.230814
 types-Pillow==10.2.0.20240520
 types-python-dateutil==2.8.19.20240106
 types-pytz==2023.3.1.1

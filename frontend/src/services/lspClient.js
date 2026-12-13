@@ -42,6 +42,8 @@ export class PyrightLspSession {
     this.handlers = new Map()
     this.rootUri = null
     this.documentUri = null
+    this.extraPaths = []
+    this.pythonPath = null
     this.sessionId = null
     this.ready = false
     this.status = 'disconnected'
@@ -89,6 +91,8 @@ export class PyrightLspSession {
         this.documentUri =
           params.documentUri ||
           `${String(params.rootUri || '').replace(/\/$/, '')}/main.py`
+        this.extraPaths = Array.isArray(params.extraPaths) ? params.extraPaths : []
+        this.pythonPath = params.pythonPath || null
         resolve()
       })
     })
@@ -125,7 +129,11 @@ export class PyrightLspSession {
           codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix'] } } },
         },
       },
-      initializationOptions: {},
+      initializationOptions: {
+        extraPaths: this.extraPaths,
+        autoSearchPaths: true,
+        ...(this.pythonPath ? { pythonPath: this.pythonPath } : {}),
+      },
     })
 
     this.notify('initialized', {})
@@ -163,8 +171,39 @@ export class PyrightLspSession {
         let result = null
         if (msg.method === 'workspace/configuration') {
           const items = msg.params?.items || []
-          // Empty objects = no overrides (null can clear analysis settings).
-          result = items.map(() => ({}))
+          result = items.map((item) => {
+            const section = item?.section || ''
+            if (
+              section === 'python.analysis.extraPaths' ||
+              section === 'python.autoComplete.extraPaths'
+            ) {
+              return this.extraPaths || []
+            }
+            if (
+              section === 'python.pythonPath' ||
+              section === 'python.defaultInterpreterPath'
+            ) {
+              return this.pythonPath || null
+            }
+            if (section === 'python.analysis') {
+              return {
+                extraPaths: this.extraPaths || [],
+                useLibraryCodeForTypes: true,
+                autoSearchPaths: true,
+              }
+            }
+            if (section === 'python') {
+              return {
+                pythonPath: this.pythonPath || undefined,
+                analysis: {
+                  extraPaths: this.extraPaths || [],
+                  useLibraryCodeForTypes: true,
+                  autoSearchPaths: true,
+                },
+              }
+            }
+            return {}
+          })
         } else if (msg.method === 'workspace/workspaceFolders') {
           result = this.rootUri
             ? [{ uri: this.rootUri, name: 'project' }]

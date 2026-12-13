@@ -100,7 +100,16 @@ async def _rpc(
             result: Any = None
             if method == "workspace/configuration":
                 items = (message.get("params") or {}).get("items") or []
-                result = [{} for _ in items]
+                result = [
+                    lsp_service.configuration_item_result(
+                        item if isinstance(item, dict) else {},
+                        extra_paths=lsp_service.extra_paths_for_workspace(
+                            session.workspace
+                        ),
+                        python_path=lsp_service.analysis_interpreter_path(),
+                    )
+                    for item in items
+                ]
             elif method == "workspace/workspaceFolders":
                 result = [
                     {

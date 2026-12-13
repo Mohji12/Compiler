@@ -185,7 +185,7 @@ def test_generated_config_omits_venv_keys(tmp_path: Path, monkeypatch):
     )
     assert "venv" not in cfg
     assert "venvPath" not in cfg
-    assert cfg.get("extraPaths") == [str(shared.resolve())]
+    assert str(shared.resolve()) in (cfg.get("extraPaths") or [])
 
 
 def test_math_completion_with_generated_config(tmp_path: Path, monkeypatch):
@@ -234,4 +234,4 @@ def test_rewriting_config_never_reintroduces_venv_keys(tmp_path: Path, monkeypat
         assert "venvPath" not in cfg
         disk = json.loads((ws / "pyrightconfig.json").read_text(encoding="utf-8"))
         assert "venv" not in disk
-        assert disk.get("extraPaths") == [str(shared.resolve())]
+        assert str(shared.resolve()) in (disk.get("extraPaths") or [])
