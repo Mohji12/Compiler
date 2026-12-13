@@ -59,8 +59,16 @@ export default function EditorToolbar({
             {(runtimes.length
               ? runtimes
               : [
-                  { id: 'python-standard', name: 'Python Standard', available: true },
-                  { id: 'python-enhanced', name: 'Python Enhanced', available: false },
+                  {
+                    id: 'python-standard',
+                    name: 'Python Standard',
+                    available: false,
+                  },
+                  {
+                    id: 'python-enhanced',
+                    name: 'Python Enhanced',
+                    available: false,
+                  },
                 ]
             ).map((rt) => (
               <option key={rt.id} value={rt.id} disabled={rt.available === false}>

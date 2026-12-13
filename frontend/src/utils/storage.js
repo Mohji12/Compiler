@@ -3,6 +3,7 @@ const STDIN_KEY = 'btccode:stdin'
 const THEME_KEY = 'btccode:theme'
 const FONT_KEY = 'btccode:fontSize'
 const LANGUAGE_KEY = 'btccode:languageId'
+const RUNTIME_KEY = 'btccode:runtimeId'
 
 export function loadCode(languageId) {
   try {
@@ -81,6 +82,23 @@ export function loadLanguageId() {
 export function saveLanguageId(languageId) {
   try {
     localStorage.setItem(LANGUAGE_KEY, String(languageId))
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+export function loadRuntimeId() {
+  try {
+    return localStorage.getItem(RUNTIME_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+export function saveRuntimeId(runtimeId) {
+  try {
+    if (!runtimeId) localStorage.removeItem(RUNTIME_KEY)
+    else localStorage.setItem(RUNTIME_KEY, String(runtimeId))
   } catch {
     // Ignore storage failures.
   }

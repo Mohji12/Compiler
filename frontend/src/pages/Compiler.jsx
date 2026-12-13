@@ -21,14 +21,20 @@ import {
   loadCode,
   loadFontSize,
   loadLanguageId,
+  loadRuntimeId,
   loadStdin,
   loadTheme,
   saveCode,
   saveFontSize,
   saveLanguageId,
+  saveRuntimeId,
   saveStdin,
   saveTheme,
 } from '../utils/storage'
+import {
+  pickPythonRuntimeId,
+  runtimeLabel as formatRuntimeLabel,
+} from '../utils/runtimeSelection'
 
 function extensionFor(monacoLang) {
   const map = {
@@ -73,9 +79,11 @@ export default function Compiler({ embedded = false }) {
   const [projectId, setProjectId] = useState(null)
   const [lspStatus, setLspStatus] = useState('disconnected')
   const [diagnostics, setDiagnostics] = useState([])
-  const [runtimeId, setRuntimeId] = useState('python-standard')
+  const [runtimeId, setRuntimeId] = useState(() => loadRuntimeId() || 'python-standard')
   const [runtimes, setRuntimes] = useState([])
+  const [runtimesLoaded, setRuntimesLoaded] = useState(false)
   const [serviceMessage, setServiceMessage] = useState('')
+  const [defaultRuntimeId, setDefaultRuntimeId] = useState(null)
   const showProblems = true
 
   const shellRef = useRef(null)
@@ -120,30 +128,25 @@ export default function Compiler({ embedded = false }) {
     saveCode(languageId, code)
   }, [languageId, code])
 
-  const applyRuntimeSelection = useCallback((runtimePayload, preferredLangIsPython) => {
-    if (!runtimePayload?.items?.length) return
-    setRuntimes(runtimePayload.items)
-    if (runtimePayload.service_message) {
-      setServiceMessage(runtimePayload.service_message)
-    }
-    const standard = runtimePayload.items.find((r) => r.id === 'python-standard')
-    const enhanced = runtimePayload.items.find((r) => r.id === 'python-enhanced')
-    const defaultId = runtimePayload.default_runtime_id
-    if (preferredLangIsPython) {
-      if (enhanced?.available && (!standard?.available || defaultId === 'python-enhanced')) {
-        setRuntimeId('python-enhanced')
-      } else if (standard?.available) {
-        setRuntimeId('python-standard')
-      } else if (enhanced?.available) {
-        setRuntimeId('python-enhanced')
+  const syncPythonRuntime = useCallback(
+    (items, preferred, apiDefault = null) => {
+      const next = pickPythonRuntimeId(items, preferred || loadRuntimeId(), {
+        defaultRuntimeId: apiDefault,
+      })
+      if (next) {
+        setRuntimeId(next)
+        saveRuntimeId(next)
       }
-    }
-  }, [])
+      return next
+    },
+    [],
+  )
 
   const bootstrap = useCallback(async () => {
     setConnection('checking')
     setLoadError('')
     setServiceMessage('')
+    setRuntimesLoaded(false)
     try {
       const health = await getHealth()
       setConnection('online')
@@ -174,8 +177,25 @@ export default function Compiler({ embedded = false }) {
 
     const runtimePayload =
       runtimeResult.status === 'fulfilled' ? runtimeResult.value : null
-    if (runtimePayload?.service_message) {
-      setServiceMessage(runtimePayload.service_message)
+    if (runtimeResult.status === 'rejected') {
+      setServiceMessage(
+        (prev) =>
+          prev ||
+          runtimeResult.reason?.message ||
+          'Failed to load runtimes. Python execution is blocked until runtimes are available.',
+      )
+      setRuntimes([])
+      setRuntimesLoaded(true)
+    } else if (runtimePayload?.items?.length) {
+      setRuntimes(runtimePayload.items)
+      setDefaultRuntimeId(runtimePayload.default_runtime_id || null)
+      setRuntimesLoaded(true)
+      if (runtimePayload.service_message) {
+        setServiceMessage(runtimePayload.service_message)
+      }
+    } else {
+      setRuntimes([])
+      setRuntimesLoaded(true)
     }
 
     const preferred =
@@ -189,15 +209,25 @@ export default function Compiler({ embedded = false }) {
       const stored = loadCode(preferred.id)
       setLanguageId(preferred.id)
       setCode(stored ?? getStarterTemplate(preferred.name))
-      applyRuntimeSelection(runtimePayload, /python/i.test(preferred.name || ''))
-    } else if (runtimePayload) {
-      applyRuntimeSelection(runtimePayload, true)
+      if (/python/i.test(preferred.name || '') && runtimePayload?.items?.length) {
+        syncPythonRuntime(
+          runtimePayload.items,
+          loadRuntimeId(),
+          runtimePayload.default_runtime_id,
+        )
+      }
+    } else if (runtimePayload?.items?.length) {
+      syncPythonRuntime(
+        runtimePayload.items,
+        loadRuntimeId(),
+        runtimePayload.default_runtime_id,
+      )
     }
 
     if (langsResult.status === 'rejected' && runtimeResult.status === 'rejected') {
       setConnection('offline')
     }
-  }, [languageId, applyRuntimeSelection])
+  }, [languageId, syncPythonRuntime])
 
   useEffect(() => {
     bootstrap()
@@ -254,42 +284,81 @@ export default function Compiler({ embedded = false }) {
     setResult(null)
     setErrorMessage('')
     if (/python/i.test(lang.name || '')) {
-      const standard = runtimes.find((r) => r.id === 'python-standard')
-      const enhanced = runtimes.find((r) => r.id === 'python-enhanced')
-      if (enhanced?.available && !standard?.available) {
-        setRuntimeId('python-enhanced')
-      } else if (standard?.available && runtimeId === 'python-enhanced' && !enhanced?.available) {
-        setRuntimeId('python-standard')
-      }
+      syncPythonRuntime(runtimes, loadRuntimeId(), defaultRuntimeId)
     }
   }
 
+  const handleRuntimeChange = (nextId) => {
+    const item = runtimes.find((r) => r.id === nextId)
+    if (item && item.available === false) {
+      setErrorMessage(item.unavailable_reason || 'That runtime is currently unavailable.')
+      return
+    }
+    setRuntimeId(nextId)
+    saveRuntimeId(nextId)
+  }
+
+  // Override stale saved runtime whenever catalogue says it is unavailable.
+  useEffect(() => {
+    if (!runtimesLoaded || !runtimes.length) return
+    if (!/python/i.test(selectedLanguage?.name || '')) return
+    const next = pickPythonRuntimeId(runtimes, runtimeId, {
+      defaultRuntimeId,
+    })
+    if (next && next !== runtimeId) {
+      setRuntimeId(next)
+      saveRuntimeId(next)
+    }
+  }, [runtimes, runtimesLoaded, selectedLanguage, runtimeId, defaultRuntimeId])
+
+  const effectivePythonRuntimeId = useMemo(() => {
+    if (!/python/i.test(selectedLanguage?.name || '')) return null
+    return pickPythonRuntimeId(runtimes, runtimeId, { defaultRuntimeId })
+  }, [selectedLanguage, runtimes, runtimeId, defaultRuntimeId])
+
   const languageExecutable = useMemo(() => {
     if (!selectedLanguage) return false
-    if (selectedLanguage.available === false) {
-      const isPython = /python/i.test(selectedLanguage.name || '')
-      const enhancedOk = runtimes.some(
-        (r) => r.id === 'python-enhanced' && r.available,
-      )
-      return isPython && enhancedOk && runtimeId === 'python-enhanced'
+    const isPython = /python/i.test(selectedLanguage.name || '')
+    if (isPython) {
+      if (!runtimesLoaded || !runtimes.length) return false
+      return Boolean(effectivePythonRuntimeId)
     }
-    if (/python/i.test(selectedLanguage.name || '')) {
-      const rt = runtimes.find((r) => r.id === runtimeId)
-      if (rt && rt.available === false) return false
-    }
-    return true
-  }, [selectedLanguage, runtimes, runtimeId])
+    return selectedLanguage.available !== false
+  }, [
+    selectedLanguage,
+    runtimes,
+    runtimesLoaded,
+    effectivePythonRuntimeId,
+  ])
 
   const handleRun = useCallback(async () => {
     if (!selectedLanguage || isRunning) return
 
-    if (!languageExecutable) {
+    const isPython = /python/i.test(selectedLanguage.name || '')
+    const resolvedRuntimeId = isPython
+      ? pickPythonRuntimeId(runtimes, runtimeId, { defaultRuntimeId })
+      : null
+
+    if (isPython && !resolvedRuntimeId) {
+      setErrorMessage(
+        serviceMessage ||
+          'No compatible Python runtime is available (Judge0 offline and Enhanced unreachable).',
+      )
+      return
+    }
+
+    if (!isPython && selectedLanguage.available === false) {
       setErrorMessage(
         selectedLanguage.unavailable_reason ||
           serviceMessage ||
-          'Selected language/runtime is currently unavailable.',
+          'Selected language is currently unavailable.',
       )
       return
+    }
+
+    if (isPython && resolvedRuntimeId !== runtimeId) {
+      setRuntimeId(resolvedRuntimeId)
+      saveRuntimeId(resolvedRuntimeId)
     }
 
     const usesInput = /\binput\s*\(/.test(code)
@@ -306,13 +375,13 @@ export default function Compiler({ embedded = false }) {
     setResult(null)
 
     try {
-      const isPython = /python/i.test(selectedLanguage.name || '')
       const data = await executeCode({
         languageId: selectedLanguage.id,
         sourceCode: code,
         stdin,
-        runtimeId: isPython ? runtimeId : null,
-        projectId: isPython && runtimeId === 'python-enhanced' ? projectId : null,
+        runtimeId: isPython ? resolvedRuntimeId : null,
+        projectId:
+          isPython && resolvedRuntimeId === 'python-enhanced' ? projectId : null,
       })
       setResult(data)
       setConnection('online')
@@ -331,7 +400,8 @@ export default function Compiler({ embedded = false }) {
     stdin,
     runtimeId,
     projectId,
-    languageExecutable,
+    runtimes,
+    defaultRuntimeId,
     serviceMessage,
   ])
 
@@ -506,9 +576,9 @@ export default function Compiler({ embedded = false }) {
             onOpenPackages={() => setPackagesOpen(true)}
             showPackages={/python/i.test(selectedLanguage?.name || '')}
             showRuntime={/python/i.test(selectedLanguage?.name || '')}
-            runtimeId={runtimeId}
+            runtimeId={effectivePythonRuntimeId || runtimeId}
             runtimes={runtimes}
-            onRuntimeChange={setRuntimeId}
+            onRuntimeChange={handleRuntimeChange}
             isFullscreen={isFullscreen}
             isRunning={isRunning}
             fontSize={fontSize}
@@ -601,7 +671,7 @@ export default function Compiler({ embedded = false }) {
         lspStatus={/python/i.test(selectedLanguage?.name || '') ? lspStatus : null}
         runtimeLabel={
           /python/i.test(selectedLanguage?.name || '')
-            ? runtimes.find((r) => r.id === runtimeId)?.name || runtimeId
+            ? formatRuntimeLabel(runtimes, effectivePythonRuntimeId || runtimeId)
             : null
         }
       />

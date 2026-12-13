@@ -31,9 +31,13 @@ export async function executeCode({
     const body = {
       language_id: languageId,
       source_code: sourceCode,
-      stdin,
+      stdin: stdin ?? '',
     }
-    if (runtimeId) body.runtime_id = runtimeId
+    // Always send an explicit runtime for Python paths — never silently omit
+    // and fall back to server default (python-standard / Judge0).
+    if (runtimeId != null && runtimeId !== '') {
+      body.runtime_id = runtimeId
+    }
     if (projectId != null) body.project_id = projectId
     const { data } = await apiClient.post('/execute', body)
     return data

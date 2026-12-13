@@ -77,6 +77,23 @@ async def test_runtime_profiles_probe_judge0_and_enhanced():
     assert payload["service_message"]
 
 
+@pytest.mark.asyncio
+async def test_judge0_check_health_requires_2xx():
+    from app.services.judge0_service import Judge0Service
+
+    class FakeResp:
+        def __init__(self, code):
+            self.status_code = code
+
+    class FakeClient:
+        async def get(self, path, timeout=None):
+            return FakeResp(401)
+
+    service = Judge0Service()
+    service.get_client = AsyncMock(return_value=FakeClient())
+    assert await service.check_health() is False
+
+
 def test_languages_endpoint_returns_200_when_judge0_mocked_down(monkeypatch):
     async def fake_list():
         return [

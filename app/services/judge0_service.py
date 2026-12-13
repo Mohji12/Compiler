@@ -353,6 +353,8 @@ class Judge0Service:
     async def check_health(self) -> bool:
         """
         Lightweight Judge0 reachability probe (does not fetch full languages).
+
+        Only 2xx counts as healthy — 401/403/404 must not mark Standard available.
         """
         try:
             client = await self.get_client()
@@ -360,7 +362,7 @@ class Judge0Service:
             for path in ("/about", "/languages"):
                 try:
                     response = await client.get(path, timeout=5.0)
-                    if response.status_code < 500:
+                    if 200 <= response.status_code < 300:
                         return True
                 except Exception:
                     continue
