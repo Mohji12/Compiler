@@ -5,6 +5,7 @@
 1. **Wrong Pyright `pythonVersion`:** `ensure_workspace_config()` defaulted to `3.8`, and `start_session()` called it **without** the project’s `python_version`. Enhanced execution uses **Python 3.11.11** (`/opt/runtime`), so analysis stayed on 3.8.
 2. **Empty per-project analysis venv:** `.analysis-venv` only had pip/setuptools. NumPy/Pandas/sklearn were never installed into analysis, and there was **no shared read-only site-packages** for the baked Enhanced set — so Monaco showed “No suggestions” for those modules.
 3. **UI mismatch:** Runtime labels did not always surface `python_version` (3.11.11 for Enhanced). Memory `0`/`null` was shown as `0 KB` / `—` instead of **Unavailable**.
+4. **Top-level `extraPaths` missing / overwritten:** Generated `pyrightconfig.json` only put shared site-packages under `executionEnvironments[].extraPaths`. EC2 confirmed Pyright needs **top-level** `extraPaths` for NumPy/Pandas. Manual top-level edits were wiped on backend restart / LSP ticket because `ensure_workspace_config()` rewrote the file without that key.
 
 ## What changed
 
@@ -114,12 +115,15 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
   exec backend cat /app/data/lsp-workspaces/user_*/project_*/pyrightconfig.json | head
 ```
 
-Expected `pyrightconfig.json` fragment for Enhanced projects:
+Expected `pyrightconfig.json` fragment for Enhanced projects (**top-level** `extraPaths` required):
 
 ```json
 {
   "pythonVersion": "3.11",
   "venv": ".analysis-venv",
+  "extraPaths": [
+    "/opt/analysis-runtime/lib/python3.11/site-packages"
+  ],
   "executionEnvironments": [
     {
       "root": ".",
@@ -148,7 +152,7 @@ Expected `pyrightconfig.json` fragment for Enhanced projects:
 | Suite | Result |
 |-------|--------|
 | `npm run build` (frontend) | **passed** |
-| `tests/test_lsp_analysis_config.py` | **6 passed** |
+| `tests/test_lsp_analysis_config.py` (incl. top-level extraPaths persistence) | **9 passed** |
 | `tests/test_lsp.py` + `tests/test_runtime_availability.py` | **7 passed** |
 | Pyright config smoke (`ensure_workspace_config` → `3.11`) | **passed** |
 

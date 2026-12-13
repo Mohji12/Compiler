@@ -46,17 +46,26 @@ def test_major_minor_and_resolve_versions():
     )
 
 
-def test_ensure_workspace_config_writes_enhanced_python_version(tmp_path: Path):
+def test_ensure_workspace_config_writes_enhanced_python_version(
+    tmp_path: Path, monkeypatch
+):
+    shared = tmp_path / "shared-site-packages"
+    shared.mkdir()
+    monkeypatch.setenv("ANALYSIS_SITE_PACKAGES", str(shared))
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
     cfg = lsp_service.ensure_workspace_config(
-        tmp_path,
+        workspace,
         python_version=ENHANCED_PYTHON_VERSION,
         runtime_id="python-enhanced",
     )
     assert cfg["pythonVersion"] == "3.11"
-    written = json.loads((tmp_path / "pyrightconfig.json").read_text(encoding="utf-8"))
+    written = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
     assert written["pythonVersion"] == "3.11"
     assert written["venv"] == ".analysis-venv"
     assert "executionEnvironments" in written
+    assert written["extraPaths"] == [str(shared.resolve())]
+    assert written["executionEnvironments"][0]["extraPaths"] == [str(shared.resolve())]
 
 
 def test_ensure_workspace_config_preserves_standard_python(tmp_path: Path):
@@ -66,6 +75,86 @@ def test_ensure_workspace_config_preserves_standard_python(tmp_path: Path):
         runtime_id="python-standard",
     )
     assert cfg["pythonVersion"] == "3.8"
+
+
+def test_top_level_extra_paths_survive_repeated_rewrites(tmp_path: Path, monkeypatch):
+    """Backend restart / new LSP session must not drop global extraPaths."""
+    shared = tmp_path / "analysis-runtime" / "lib" / "python3.11" / "site-packages"
+    shared.mkdir(parents=True)
+    monkeypatch.setenv("ANALYSIS_SITE_PACKAGES", str(shared))
+    workspace = tmp_path / "project_ws"
+    workspace.mkdir()
+
+    first = lsp_service.ensure_workspace_config(
+        workspace,
+        python_version="3.11.11",
+        runtime_id="python-enhanced",
+    )
+    assert first.get("extraPaths") == [str(shared.resolve())]
+
+    # Simulate operator manual edit + subsequent backend rewrite (ticket / session).
+    manual = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
+    manual["extraPaths"] = ["/tmp/should-be-replaced"]
+    (workspace / "pyrightconfig.json").write_text(json.dumps(manual), encoding="utf-8")
+
+    for _ in range(3):
+        rewritten = lsp_service.ensure_workspace_config(
+            workspace,
+            python_version="3.11.11",
+            runtime_id="python-enhanced",
+        )
+        assert rewritten["extraPaths"] == [str(shared.resolve())]
+        disk = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
+        assert disk["extraPaths"] == [str(shared.resolve())]
+        assert "extraPaths" in disk["executionEnvironments"][0]
+        assert str(shared.resolve()) in disk["executionEnvironments"][0]["extraPaths"]
+
+
+def test_project_overlay_extra_paths_merged_into_execution_env(
+    tmp_path: Path, monkeypatch
+):
+    shared = tmp_path / "shared-site"
+    shared.mkdir()
+    monkeypatch.setenv("ANALYSIS_SITE_PACKAGES", str(shared))
+    workspace = tmp_path / "ws"
+    overlay = workspace / ".analysis-venv" / "lib" / "python3.11" / "site-packages"
+    overlay.mkdir(parents=True)
+
+    cfg = lsp_service.ensure_workspace_config(
+        workspace,
+        python_version="3.11.11",
+        runtime_id="python-enhanced",
+    )
+    assert cfg["extraPaths"] == [str(shared.resolve())]
+    env_paths = cfg["executionEnvironments"][0]["extraPaths"]
+    assert str(shared.resolve()) in env_paths
+    assert str(overlay.resolve()) in env_paths
+
+
+def test_rejects_non_server_controlled_analysis_paths(tmp_path: Path, monkeypatch):
+    evil = tmp_path / "evil-packages"
+    evil.mkdir()
+    monkeypatch.delenv("ANALYSIS_SITE_PACKAGES", raising=False)
+    monkeypatch.setattr(
+        lsp_service,
+        "DEFAULT_SHARED_SITE_PACKAGES",
+        tmp_path / "missing-default",
+    )
+    assert lsp_service.shared_site_package_paths() == []
+    assert lsp_service._is_server_controlled_analysis_path(evil) is False
+    # Rewrites never copy arbitrary paths out of a previously edited config.
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "pyrightconfig.json").write_text(
+        json.dumps({"extraPaths": [str(evil)]}),
+        encoding="utf-8",
+    )
+    cfg = lsp_service.ensure_workspace_config(
+        workspace,
+        python_version="3.11.11",
+        runtime_id="python-enhanced",
+    )
+    assert "extraPaths" not in cfg or str(evil.resolve()) not in cfg.get("extraPaths", [])
 
 
 def test_ticket_rewrites_pyrightconfig_for_project():
@@ -94,6 +183,12 @@ def test_ticket_rewrites_pyrightconfig_for_project():
     )
     cfg = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
     assert cfg["pythonVersion"] == "3.11"
+    # When shared analysis root exists in the environment, top-level extraPaths
+    # must be present after ticket issuance (same rewrite path as session start).
+    shared = lsp_service.shared_site_package_paths()
+    if shared:
+        assert cfg.get("extraPaths") == shared
+        assert shared[0] in cfg["executionEnvironments"][0].get("extraPaths", [])
 
 
 def _owner_id_from_project(headers, project_id: int) -> int:

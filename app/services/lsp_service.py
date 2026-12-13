@@ -121,19 +121,68 @@ def resolve_analysis_python_version(
     return ENHANCED_PYTHON_VERSION
 
 
-def shared_site_package_paths() -> list[str]:
-    """Immutable shared analysis site-packages (baked Enhanced set + stubs)."""
-    paths: list[str] = []
+def _server_controlled_analysis_candidates() -> list[str]:
+    """Operator/image paths only — never accept filesystem paths from API clients."""
+    candidates: list[str] = []
     env = (os.environ.get("ANALYSIS_SITE_PACKAGES") or "").strip()
-    candidates = []
     if env:
         candidates.extend(p.strip() for p in env.split(os.pathsep) if p.strip())
-    candidates.append(str(DEFAULT_SHARED_SITE_PACKAGES))
-    for candidate in candidates:
+    default = str(DEFAULT_SHARED_SITE_PACKAGES)
+    if default not in candidates:
+        candidates.append(default)
+    return candidates
+
+
+def _is_server_controlled_analysis_path(path: Path) -> bool:
+    """True when path equals an operator-configured analysis candidate."""
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return False
+    for entry in _server_controlled_analysis_candidates():
+        try:
+            if resolved == Path(entry).resolve():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def shared_site_package_paths() -> list[str]:
+    """Immutable shared analysis site-packages (baked Enhanced set + stubs).
+
+    Paths come only from ANALYSIS_SITE_PACKAGES / image defaults — never from users.
+    """
+    paths: list[str] = []
+    for candidate in _server_controlled_analysis_candidates():
         path = Path(candidate)
-        if path.is_dir() and str(path) not in paths:
-            paths.append(str(path))
+        if not path.is_dir():
+            continue
+        if not _is_server_controlled_analysis_path(path):
+            logger.warning("Ignoring non-approved analysis path: %s", path)
+            continue
+        resolved = str(path.resolve())
+        if resolved not in paths:
+            paths.append(resolved)
     return paths
+
+
+def project_overlay_site_package_paths(workspace: Path) -> list[str]:
+    """Per-project analysis-venv site-packages (overlay for non-baked locked deps)."""
+    roots = [
+        workspace / ".analysis-venv" / "Lib" / "site-packages",
+        workspace / ".analysis-venv" / "lib" / "site-packages",
+    ]
+    venv_lib = workspace / ".analysis-venv" / "lib"
+    if venv_lib.is_dir():
+        roots.extend(sorted(venv_lib.glob("python*/site-packages")))
+    out: list[str] = []
+    for path in roots:
+        if path.is_dir():
+            resolved = str(path.resolve())
+            if resolved not in out:
+                out.append(resolved)
+    return out
 
 
 def shared_analysis_available() -> bool:
@@ -159,13 +208,36 @@ def ensure_workspace_config(
     python_version: str | None = None,
     runtime_id: str | None = None,
 ) -> dict[str, Any]:
-    """Write/overwrite pyrightconfig.json from runtime-aware Python version + shared paths."""
+    """Write/overwrite pyrightconfig.json from runtime-aware Python version + shared paths.
+
+    Always sets **top-level** ``extraPaths`` for Enhanced (and whenever the shared
+    analysis root exists). Nested ``executionEnvironments[].extraPaths`` keeps the
+    shared root plus any project overlay site-packages. Rewrites on ticket, session,
+    refresh, and workspace refresh scripts so manual edits are not required and
+    restarts never drop the global shared path.
+    """
     full_version = resolve_analysis_python_version(python_version, runtime_id=runtime_id)
     py_mm = major_minor_python_version(full_version)
-    extra = shared_site_package_paths()
+    resolved_runtime = runtime_id or (
+        RUNTIME_PYTHON_ENHANCED
+        if py_mm.startswith("3.11")
+        else RUNTIME_PYTHON_STANDARD
+    )
+    shared = shared_site_package_paths()
+    overlay = project_overlay_site_package_paths(workspace)
+    # Top-level: shared analysis deps only (Pyright resolves imports from here).
+    # Required for Enhanced IntelliSense; also applied when shared root is present
+    # so baked packages remain analyzable without per-project reinstall.
+    top_level_extra = list(shared)
+    # Execution env: shared + project-specific overlay packages.
+    env_extra: list[str] = []
+    for path in [*shared, *overlay]:
+        if path not in env_extra:
+            env_extra.append(path)
     env_block: dict[str, Any] = {"root": "."}
-    if extra:
-        env_block["extraPaths"] = extra
+    if env_extra:
+        env_block["extraPaths"] = env_extra
+
     config: dict[str, Any] = {
         "pythonVersion": py_mm,
         "typeCheckingMode": "basic",
@@ -176,16 +248,16 @@ def ensure_workspace_config(
         "venv": ".analysis-venv",
         "executionEnvironments": [env_block],
     }
-    # Preserve Standard vs Enhanced semantics in a sidecar for operators/tests.
+    # Permanent: top-level extraPaths must survive every rewrite (EC2 confirmed need).
+    if top_level_extra:
+        config["extraPaths"] = top_level_extra
+
     meta = {
         "analysis_python_full": full_version,
-        "runtime_id": runtime_id
-        or (
-            RUNTIME_PYTHON_ENHANCED
-            if py_mm.startswith("3.11")
-            else RUNTIME_PYTHON_STANDARD
-        ),
-        "shared_extra_paths": extra,
+        "runtime_id": resolved_runtime,
+        "shared_extra_paths": shared,
+        "overlay_extra_paths": overlay,
+        "top_level_extra_paths": top_level_extra,
     }
     (workspace / "pyrightconfig.json").write_text(
         json.dumps(config, indent=2),

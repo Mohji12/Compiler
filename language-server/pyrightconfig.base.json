@@ -6,5 +6,16 @@
   "reportMissingModuleSource": "warning",
   "reportUnusedImport": "information",
   "venvPath": ".",
-  "venv": ".analysis-venv"
+  "venv": ".analysis-venv",
+  "extraPaths": [
+    "/opt/analysis-runtime/lib/python3.11/site-packages"
+  ],
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "extraPaths": [
+        "/opt/analysis-runtime/lib/python3.11/site-packages"
+      ]
+    }
+  ]
 }
