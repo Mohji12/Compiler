@@ -151,9 +151,20 @@ export class PyrightLspSession {
       }
       const handler = this.handlers.get(msg.method)
       handler?.(msg.params)
-      // Respond to server requests that expect an ack
+      // Respond to any server requests that reach the browser. Prefer correct
+      // shapes — bare null for workspace/configuration can stall Pyright.
+      // The gateway normally answers these itself; this is defense in depth.
       if (msg.id != null) {
-        this._send({ jsonrpc: '2.0', id: msg.id, result: null })
+        let result = null
+        if (msg.method === 'workspace/configuration') {
+          const items = msg.params?.items || []
+          result = items.map(() => null)
+        } else if (msg.method === 'workspace/workspaceFolders') {
+          result = this.rootUri
+            ? [{ uri: this.rootUri, name: 'project' }]
+            : []
+        }
+        this._send({ jsonrpc: '2.0', id: msg.id, result })
       }
     }
   }
@@ -237,16 +248,20 @@ export class PyrightLspSession {
   async completion(position, triggerCharacter, options = {}) {
     if (this._completionAbort) this._completionAbort.abort()
     this._completionAbort = new AbortController()
+    const trigger =
+      typeof triggerCharacter === 'string' && triggerCharacter.length === 1
+        ? triggerCharacter
+        : undefined
     const result = await this.request(
       'textDocument/completion',
       {
         textDocument: { uri: this.documentUri },
         position,
-        context: triggerCharacter
-          ? { triggerKind: 2, triggerCharacter }
+        context: trigger
+          ? { triggerKind: 2, triggerCharacter: trigger }
           : { triggerKind: 1 },
       },
-      { timeoutMs: options.timeoutMs ?? 8000, signal: this._completionAbort.signal },
+      { timeoutMs: options.timeoutMs ?? 12000, signal: this._completionAbort.signal },
     )
     // Pyright may return CompletionItem[] or CompletionList { items, isIncomplete }.
     if (Array.isArray(result)) return result

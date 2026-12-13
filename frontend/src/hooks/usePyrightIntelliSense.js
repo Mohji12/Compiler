@@ -103,18 +103,21 @@ export default function usePyrightIntelliSense({
       disposablesRef.current.push(
         monaco.languages.registerCompletionItemProvider('python', {
           triggerCharacters: ['.', '"', "'"],
-          provideCompletionItems: async (model, position) => {
+          provideCompletionItems: async (model, position, context) => {
             if (!session.ready) return { suggestions: [] }
             try {
-              const items = await session.completion(
-                { line: position.lineNumber - 1, character: position.column - 1 },
+              const trigger =
+                context?.triggerCharacter ||
                 model.getValueInRange({
                   startLineNumber: position.lineNumber,
                   startColumn: Math.max(1, position.column - 1),
                   endLineNumber: position.lineNumber,
                   endColumn: position.column,
-                }),
-                { timeoutMs: 8000 },
+                })
+              const items = await session.completion(
+                { line: position.lineNumber - 1, character: position.column - 1 },
+                trigger,
+                { timeoutMs: 12000 },
               )
               const word = model.getWordUntilPosition(position)
               const range = {
@@ -136,7 +139,10 @@ export default function usePyrightIntelliSense({
                   sortText: item.sortText,
                 })),
               }
-            } catch {
+            } catch (err) {
+              const message = err?.message || 'IntelliSense request failed'
+              console.warn('[IntelliSense] completion failed:', message)
+              // Empty result ends Monaco "Loading…" — never invent fake suggestions.
               return { suggestions: [] }
             }
           },

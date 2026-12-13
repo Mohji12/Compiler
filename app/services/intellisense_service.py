@@ -88,6 +88,33 @@ async def _rpc(
         message = await asyncio.wait_for(reader.read_message(), timeout=remaining)
         if message is None:
             raise HTTPException(status_code=503, detail="Language server disconnected")
+        # Answer server→client requests so Pyright cannot stall mid-completion.
+        method = message.get("method")
+        msg_id = message.get("id")
+        if (
+            isinstance(method, str)
+            and msg_id is not None
+            and "result" not in message
+            and "error" not in message
+        ):
+            result: Any = None
+            if method == "workspace/configuration":
+                items = (message.get("params") or {}).get("items") or []
+                result = [None] * len(items)
+            elif method == "workspace/workspaceFolders":
+                result = [
+                    {
+                        "uri": session.workspace.as_uri(),
+                        "name": session.workspace.name,
+                    }
+                ]
+            session.process.stdin.write(
+                lsp_service.encode_lsp_message(
+                    {"jsonrpc": "2.0", "id": msg_id, "result": result}
+                )
+            )
+            await session.process.stdin.drain()
+            continue
         if message.get("id") == req_id:
             if "error" in message:
                 err = message["error"]

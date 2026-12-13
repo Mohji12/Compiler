@@ -5,8 +5,11 @@
   "reportMissingImports": true,
   "reportMissingModuleSource": "warning",
   "reportUnusedImport": "information",
-  "venvPath": ".",
-  "venv": ".analysis-venv",
+  "exclude": [
+    "**/.analysis-venv",
+    "**/.analysis-venv/**",
+    "**/__pycache__"
+  ],
   "extraPaths": [
     "/opt/analysis-runtime/lib/python3.11/site-packages"
   ],

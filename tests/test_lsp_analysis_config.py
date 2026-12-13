@@ -62,7 +62,9 @@ def test_ensure_workspace_config_writes_enhanced_python_version(
     assert cfg["pythonVersion"] == "3.11"
     written = json.loads((workspace / "pyrightconfig.json").read_text(encoding="utf-8"))
     assert written["pythonVersion"] == "3.11"
-    assert written["venv"] == ".analysis-venv"
+    # venv keys intentionally omitted — they stall pyright-langserver completion.
+    assert "venv" not in written
+    assert "venvPath" not in written
     assert "executionEnvironments" in written
     assert written["extraPaths"] == [str(shared.resolve())]
     assert written["executionEnvironments"][0]["extraPaths"] == [str(shared.resolve())]

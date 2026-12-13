@@ -238,14 +238,24 @@ def ensure_workspace_config(
     if env_extra:
         env_block["extraPaths"] = env_extra
 
+    # IMPORTANT: do NOT set venv/venvPath to ".analysis-venv" for the language
+    # server. Pyright-langserver can block indefinitely on textDocument/completion
+    # when that venv is empty/partial (confirmed locally: initialize OK, completion
+    # never returns). Overlay site-packages are exposed via extraPaths instead;
+    # the venv still exists for pip installs by the package worker.
     config: dict[str, Any] = {
         "pythonVersion": py_mm,
         "typeCheckingMode": "basic",
         "useLibraryCodeForTypes": True,
         "reportMissingImports": True,
         "reportMissingModuleSource": "warning",
-        "venvPath": ".",
-        "venv": ".analysis-venv",
+        # Keep pip overlay trees out of the program — they are import roots via extraPaths.
+        "exclude": [
+            "**/.analysis-venv",
+            "**/.analysis-venv/**",
+            "**/__pycache__",
+            "**/.analysis-meta.json",
+        ],
         "executionEnvironments": [env_block],
     }
     # Permanent: top-level extraPaths must survive every rewrite (EC2 confirmed need).
@@ -258,6 +268,7 @@ def ensure_workspace_config(
         "shared_extra_paths": shared,
         "overlay_extra_paths": overlay,
         "top_level_extra_paths": top_level_extra,
+        "venv_keys_omitted": True,
     }
     (workspace / "pyrightconfig.json").write_text(
         json.dumps(config, indent=2),
@@ -633,12 +644,19 @@ class LspFrameReader:
                 if not chunk:
                     return None
                 self.buffer.extend(chunk)
+                # Guard against unbounded garbage without a header delimiter.
+                if len(self.buffer) > 1_000_000:
+                    raise ValueError("LSP header exceeds 1MB without delimiter")
                 continue
             header = bytes(self.buffer[:header_end]).decode("ascii", errors="ignore")
             length = 0
             for line in header.split("\r\n"):
                 if line.lower().startswith("content-length:"):
                     length = int(line.split(":", 1)[1].strip())
+            if length < 0 or length > 8_000_000:
+                # Drop the bad header and resync rather than hanging forever.
+                del self.buffer[: header_end + 4]
+                raise ValueError(f"Invalid LSP Content-Length: {length}")
             body_start = header_end + 4
             while len(self.buffer) < body_start + length:
                 chunk = await self.stream.read(4096)
