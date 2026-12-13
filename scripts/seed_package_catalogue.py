@@ -162,9 +162,13 @@ def main() -> int:
                 db.flush()
                 created += 1
             else:
-                pkg.approval_status = PackageApprovalStatus.approved.value
-                pkg.is_active = True
-                db.add(pkg)
+                # Preserve administrator revoke/block decisions — never re-approve.
+                if pkg.approval_status != PackageApprovalStatus.blocked.value:
+                    pkg.summary = entry["summary"]
+                    pkg.description = entry["description"]
+                    pkg.home_page = entry["home_page"]
+                    pkg.is_active = True
+                    db.add(pkg)
 
             for ver in entry["versions"]:
                 existing = next((v for v in pkg.versions if v.version == ver["version"]), None)
@@ -191,9 +195,11 @@ def main() -> int:
                         )
                     )
                 else:
-                    existing.approval_status = PackageApprovalStatus.approved.value
-                    existing.dependencies_json = {"requires": ver.get("deps") or []}
-                    db.add(existing)
+                    # Do not re-approve revoked/blocked versions.
+                    if existing.approval_status != PackageApprovalStatus.blocked.value:
+                        existing.dependencies_json = {"requires": ver.get("deps") or []}
+                        db.add(existing)
+
 
         db.commit()
         print(f"Catalogue ready. New packages created: {created}")

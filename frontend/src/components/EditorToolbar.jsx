@@ -73,6 +73,7 @@ export default function EditorToolbar({
             ).map((rt) => (
               <option key={rt.id} value={rt.id} disabled={rt.available === false}>
                 {rt.name || rt.id}
+                {rt.python_version ? ` · ${rt.python_version}` : ''}
                 {rt.available === false ? ' (unavailable)' : ''}
               </option>
             ))}

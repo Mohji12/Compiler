@@ -22,6 +22,24 @@ RUN npm install -g pyright@1.1.407 \
     && pyright --version \
     && test -x /usr/local/bin/pyright-langserver
 
+# Immutable shared analysis env for Pyright (Enhanced baked packages + stubs).
+# Kept separate from FastAPI /opt/venv — never used for user code execution.
+FROM python:${PYTHON_VERSION}-slim-bookworm AS analysis-runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        gfortran \
+        libopenblas-dev \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY enhanced-python-executor/requirements-runtime.txt /tmp/requirements-runtime.txt
+COPY language-server/requirements-analysis-stubs.txt /tmp/requirements-analysis-stubs.txt
+RUN python -m venv /opt/analysis-runtime \
+    && /opt/analysis-runtime/bin/pip install --upgrade pip \
+    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-runtime.txt \
+    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-analysis-stubs.txt \
+    && find /opt/analysis-runtime -type d -name '__pycache__' -prune -exec rm -rf {} +
+
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -32,13 +50,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UVICORN_TIMEOUT_KEEP_ALIVE=5 \
     UVICORN_GRACEFUL_TIMEOUT=30 \
     DB_CONNECT_RETRIES=30 \
-    DB_CONNECT_RETRY_DELAY_SECONDS=2
+    DB_CONNECT_RETRY_DELAY_SECONDS=2 \
+    ANALYSIS_SITE_PACKAGES=/opt/analysis-runtime/lib/python3.11/site-packages
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         curl \
         ca-certificates \
         libffi8 \
+        libgomp1 \
+        libopenblas0 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
@@ -61,19 +82,24 @@ RUN printf '%s\n' \
     && test -f /usr/local/lib/node_modules/pyright/dist/pyright-langserver.js
 
 COPY --from=deps /opt/venv /opt/venv
+COPY --from=analysis-runtime /opt/analysis-runtime /opt/analysis-runtime
 
 WORKDIR /app
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY language-server/requirements.txt ./language-server/requirements.txt
+COPY language-server/requirements-analysis-stubs.txt ./language-server/requirements-analysis-stubs.txt
+COPY language-server/pyrightconfig.base.json ./language-server/pyrightconfig.base.json
 COPY scripts/docker/entrypoint-backend.sh /entrypoint.sh
 COPY scripts/docker/migrate.sh /app/scripts/docker/migrate.sh
 COPY scripts/seed_package_catalogue.py /app/scripts/seed_package_catalogue.py
+COPY scripts/refresh_analysis_workspaces.py /app/scripts/refresh_analysis_workspaces.py
 
 RUN chmod +x /entrypoint.sh /app/scripts/docker/migrate.sh \
     && mkdir -p /app/data/lsp-workspaces /tmp/app \
-    && chown -R app:app /app /tmp/app
+    && chown -R app:app /app /tmp/app \
+    && chmod -R a+rX /opt/analysis-runtime
 
 USER app
 EXPOSE 8000

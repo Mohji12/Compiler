@@ -114,6 +114,7 @@ export default function usePyrightIntelliSense({
                   endLineNumber: position.lineNumber,
                   endColumn: position.column,
                 }),
+                { timeoutMs: 8000 },
               )
               const word = model.getWordUntilPosition(position)
               const range = {

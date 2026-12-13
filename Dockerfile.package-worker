@@ -15,6 +15,23 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
+# Shared analysis site-packages (same pins as Enhanced executor) for worker refresh.
+FROM python:${PYTHON_VERSION}-slim-bookworm AS analysis-runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        gfortran \
+        libopenblas-dev \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY enhanced-python-executor/requirements-runtime.txt /tmp/requirements-runtime.txt
+COPY language-server/requirements-analysis-stubs.txt /tmp/requirements-analysis-stubs.txt
+RUN python -m venv /opt/analysis-runtime \
+    && /opt/analysis-runtime/bin/pip install --upgrade pip \
+    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-runtime.txt \
+    && /opt/analysis-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-analysis-stubs.txt \
+    && find /opt/analysis-runtime -type d -name '__pycache__' -prune -exec rm -rf {} +
+
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -26,15 +43,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PACKAGE_INSTALL_TIMEOUT_SECONDS=120 \
     PACKAGE_CACHE_DIR=/var/cache/btccode/wheels \
     DB_CONNECT_RETRIES=30 \
-    DB_CONNECT_RETRY_DELAY_SECONDS=2
+    DB_CONNECT_RETRY_DELAY_SECONDS=2 \
+    ANALYSIS_SITE_PACKAGES=/opt/analysis-runtime/lib/python3.11/site-packages
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates libffi8 \
+    && apt-get install -y --no-install-recommends curl ca-certificates libffi8 libgomp1 libopenblas0 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10003 pkg \
     && useradd --system --uid 10003 --gid pkg --home-dir /app --shell /usr/sbin/nologin pkg
 
 COPY --from=deps /opt/venv /opt/venv
+COPY --from=analysis-runtime /opt/analysis-runtime /opt/analysis-runtime
 WORKDIR /app
 COPY alembic.ini ./
 COPY alembic ./alembic
@@ -43,7 +62,8 @@ COPY scripts/docker/entrypoint-package-worker.sh /entrypoint.sh
 
 RUN chmod +x /entrypoint.sh \
     && mkdir -p /app/data/lsp-workspaces /var/cache/btccode/wheels /tmp/pkg \
-    && chown -R pkg:pkg /app /var/cache/btccode /tmp/pkg
+    && chown -R pkg:pkg /app /var/cache/btccode /tmp/pkg \
+    && chmod -R a+rX /opt/analysis-runtime
 
 USER pkg
 # No published ports — internal worker only

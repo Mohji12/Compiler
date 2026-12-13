@@ -24,6 +24,10 @@ from app.db.models import (
     RuntimeProfile,
     User,
 )
+from app.runtime.approved_python_packages import (
+    APPROVED_EXECUTION_PACKAGES,
+    ENHANCED_PYTHON_VERSION,
+)
 from app.services.audit_service import write_audit
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]$|^[A-Za-z0-9]$")
@@ -40,15 +44,12 @@ def _slugify(value: str) -> str:
 
 
 def enhanced_preinstalled_packages() -> dict[str, str]:
-    from app.runtime.approved_python_packages import APPROVED_EXECUTION_PACKAGES
-
     return dict(APPROVED_EXECUTION_PACKAGES)
 
 
 def ensure_default_runtimes(db: Session) -> None:
     """Idempotently ensure standard + enhanced runtime rows exist and stay synced."""
     from app.config import settings as _settings
-    from app.runtime.approved_python_packages import ENHANCED_PYTHON_VERSION
 
     standard = db.scalar(
         select(RuntimeEnvironment).where(
@@ -215,13 +216,15 @@ def _get_owned_project(db: Session, *, user: User, project_id: int) -> PythonPro
 
 def _dependency_status_fields(project: PythonProject, dep: ProjectDependency) -> dict:
     """Distinguish analysis vs execution availability (never fabricate execution success)."""
+    from app.services import lsp_service
+
     lock = project.lockfile_json or {}
     analysis_ready = bool(lock.get("analysis_ready"))
     pkg_name = dep.package.name if dep.package else ""
     analysis_list = lock.get("analysis_packages") or []
-    analysis_available = analysis_ready and any(
-        str(item).startswith(f"{pkg_name}==") for item in analysis_list
-    )
+    listed = any(str(item).startswith(f"{pkg_name}==") for item in analysis_list)
+    shared_ok = lsp_service.shared_covers_package(pkg_name, dep.locked_version)
+    analysis_available = (analysis_ready and listed) or shared_ok
     exec_ok = bool(
         settings.enhanced_python_enabled
         and _is_runtime_ready_version(pkg_name, dep.locked_version)
@@ -325,10 +328,10 @@ def create_project(db: Session, *, user: User, payload: dict) -> dict:
         slug=slug,
         description=payload.get("description"),
         runtime_environment_id=standard.id if standard else None,
-        python_version=payload.get("python_version") or "3.8.1",
+        python_version=payload.get("python_version") or ENHANCED_PYTHON_VERSION,
         judge0_language_id=71,
         source_code=payload.get("source_code") if settings.retain_source_code else payload.get("source_code"),
-        lockfile_json={"packages": {}},
+        lockfile_json={"packages": {}, "analysis_ready": False},
         is_active=True,
     )
     db.add(project)
@@ -580,7 +583,10 @@ def process_install_job(db: Session, *, job_id: int) -> PackageInstallJob:
             )
             .where(PythonProject.id == job.project_id)
         )
-        project.lockfile_json = _rebuild_lockfile(project)
+        lock = _rebuild_lockfile(project)
+        # Force package worker / refresh to sync analysis env after lock changes.
+        lock["analysis_ready"] = False
+        project.lockfile_json = lock
         db.add(project)
 
         job.package_id = pkg.id

@@ -19,6 +19,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db.models import User
 from app.logger import logger
+from app.runtime.approved_python_packages import (
+    APPROVED_EXECUTION_PACKAGES,
+    ENHANCED_PYTHON_VERSION,
+    RUNTIME_PROFILES,
+    RUNTIME_PYTHON_ENHANCED,
+    RUNTIME_PYTHON_STANDARD,
+)
 from app.services.package_service import _get_owned_project
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +34,10 @@ DATA_ROOT = ROOT / "data" / "lsp-workspaces"
 TICKET_TTL_SECONDS = 120
 MAX_SESSIONS_PER_USER = 3
 MAX_DOCUMENT_BYTES = 512_000
+STANDARD_PYTHON_VERSION = RUNTIME_PROFILES[RUNTIME_PYTHON_STANDARD]["python_version"]
+DEFAULT_SHARED_SITE_PACKAGES = Path(
+    "/opt/analysis-runtime/lib/python3.11/site-packages"
+)
 
 
 @dataclass
@@ -84,27 +95,114 @@ def workspace_for(user_id: int, project_id: int) -> Path:
     return path
 
 
-def ensure_workspace_config(workspace: Path, *, python_version: str = "3.8") -> None:
-    config = {
-        "pythonVersion": ".".join(python_version.split(".")[:2]) if python_version else "3.8",
+def major_minor_python_version(python_version: str | None) -> str:
+    """Normalize e.g. 3.11.11 -> 3.11 for Pyright pythonVersion."""
+    raw = (python_version or ENHANCED_PYTHON_VERSION).strip()
+    parts = [p for p in raw.split(".") if p.isdigit()]
+    if len(parts) >= 2:
+        return f"{parts[0]}.{parts[1]}"
+    if parts:
+        return parts[0]
+    return "3.11"
+
+
+def resolve_analysis_python_version(
+    python_version: str | None = None,
+    *,
+    runtime_id: str | None = None,
+) -> str:
+    """Pick analysis Python version from runtime selection or project field."""
+    if runtime_id:
+        profile = RUNTIME_PROFILES.get(runtime_id)
+        if profile and profile.get("python_version"):
+            return str(profile["python_version"])
+    if python_version:
+        return python_version.strip()
+    return ENHANCED_PYTHON_VERSION
+
+
+def shared_site_package_paths() -> list[str]:
+    """Immutable shared analysis site-packages (baked Enhanced set + stubs)."""
+    paths: list[str] = []
+    env = (os.environ.get("ANALYSIS_SITE_PACKAGES") or "").strip()
+    candidates = []
+    if env:
+        candidates.extend(p.strip() for p in env.split(os.pathsep) if p.strip())
+    candidates.append(str(DEFAULT_SHARED_SITE_PACKAGES))
+    for candidate in candidates:
+        path = Path(candidate)
+        if path.is_dir() and str(path) not in paths:
+            paths.append(str(path))
+    return paths
+
+
+def shared_analysis_available() -> bool:
+    return bool(shared_site_package_paths())
+
+
+def shared_covers_package(package_name: str, version: str) -> bool:
+    """True when the shared analysis env already provides this baked pin."""
+    if not shared_analysis_available():
+        return False
+    from app.services.package_service import normalize_package_name
+
+    key = normalize_package_name(package_name or "")
+    approved = {
+        normalize_package_name(name): pin for name, pin in APPROVED_EXECUTION_PACKAGES.items()
+    }
+    return approved.get(key) == version
+
+
+def ensure_workspace_config(
+    workspace: Path,
+    *,
+    python_version: str | None = None,
+    runtime_id: str | None = None,
+) -> dict[str, Any]:
+    """Write/overwrite pyrightconfig.json from runtime-aware Python version + shared paths."""
+    full_version = resolve_analysis_python_version(python_version, runtime_id=runtime_id)
+    py_mm = major_minor_python_version(full_version)
+    extra = shared_site_package_paths()
+    env_block: dict[str, Any] = {"root": "."}
+    if extra:
+        env_block["extraPaths"] = extra
+    config: dict[str, Any] = {
+        "pythonVersion": py_mm,
         "typeCheckingMode": "basic",
         "useLibraryCodeForTypes": True,
         "reportMissingImports": True,
         "reportMissingModuleSource": "warning",
         "venvPath": ".",
         "venv": ".analysis-venv",
-        "executionEnvironments": [{"root": "."}],
+        "executionEnvironments": [env_block],
+    }
+    # Preserve Standard vs Enhanced semantics in a sidecar for operators/tests.
+    meta = {
+        "analysis_python_full": full_version,
+        "runtime_id": runtime_id
+        or (
+            RUNTIME_PYTHON_ENHANCED
+            if py_mm.startswith("3.11")
+            else RUNTIME_PYTHON_STANDARD
+        ),
+        "shared_extra_paths": extra,
     }
     (workspace / "pyrightconfig.json").write_text(
         json.dumps(config, indent=2),
         encoding="utf-8",
     )
+    (workspace / ".analysis-meta.json").write_text(
+        json.dumps(meta, indent=2),
+        encoding="utf-8",
+    )
     main = workspace / "main.py"
     if not main.exists():
         main.write_text("# btcCode Studio analysis buffer\n", encoding="utf-8")
+    return config
 
 
 def ensure_analysis_venv(workspace: Path) -> Path:
+    """Create a thin per-project venv for overlays (shared deps live in /opt/analysis-runtime)."""
     venv_dir = workspace / ".analysis-venv"
     if (venv_dir / "Scripts" / "python.exe").exists() or (venv_dir / "bin" / "python").exists():
         return venv_dir
@@ -140,11 +238,27 @@ def sync_project_source(workspace: Path, source_code: str | None) -> None:
     (workspace / "main.py").write_text(text, encoding="utf-8")
 
 
+def _runtime_id_for_project_version(python_version: str | None) -> str:
+    mm = major_minor_python_version(python_version)
+    if mm.startswith("3.11"):
+        return RUNTIME_PYTHON_ENHANCED
+    if mm.startswith("3.8"):
+        return RUNTIME_PYTHON_STANDARD
+    return RUNTIME_PYTHON_ENHANCED
+
+
 def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dict[str, Any]:
-    """Install locked packages into the isolated analysis venv (not Judge0)."""
+    """Sync locked packages into the isolated analysis overlay (not Judge0 / not FastAPI venv)."""
+    from app.services.package_service import _is_runtime_ready_version
+
     project = _get_owned_project(db, user=user, project_id=project_id)
     workspace = workspace_for(user.id, project.id)
-    ensure_workspace_config(workspace, python_version=project.python_version)
+    runtime_id = _runtime_id_for_project_version(project.python_version)
+    ensure_workspace_config(
+        workspace,
+        python_version=project.python_version or ENHANCED_PYTHON_VERSION,
+        runtime_id=runtime_id,
+    )
     ensure_analysis_venv(workspace)
     py = analysis_python(workspace)
     if py is None:
@@ -155,64 +269,94 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
             "failed": [],
         }
 
-    req_lines = []
+    overlay_lines: list[str] = []
+    covered_shared: list[str] = []
     for dep in project.dependencies:
-        if dep.package:
-            req_lines.append(f"{dep.package.name}=={dep.locked_version}")
+        if not dep.package:
+            continue
+        pin = f"{dep.package.name}=={dep.locked_version}"
+        if shared_covers_package(dep.package.name, dep.locked_version):
+            covered_shared.append(pin)
+            continue
+        overlay_lines.append(pin)
+
     req_file = workspace / "requirements.lock.txt"
-    req_file.write_text("\n".join(req_lines) + ("\n" if req_lines else ""), encoding="utf-8")
+    req_file.write_text(
+        "\n".join(overlay_lines) + ("\n" if overlay_lines else ""),
+        encoding="utf-8",
+    )
 
     installed: list[str] = []
     failed: list[str] = []
-    if req_lines:
+    if overlay_lines:
         proc = subprocess.run(
-            [str(py), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(req_file)],
+            [
+                str(py),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "-r",
+                str(req_file),
+            ],
             capture_output=True,
             text=True,
             timeout=300,
             check=False,
         )
         if proc.returncode == 0:
-            installed = req_lines
-            from app.services.package_service import _is_runtime_ready_version
-
-            for dep in project.dependencies:
-                name = dep.package.name if dep.package else ""
-                # execution_available only when Enhanced baked pin matches
-                dep.runtime_ready = bool(
-                    name and _is_runtime_ready_version(name, dep.locked_version)
-                )
-                dep.status = "locked"
-                db.add(dep)
-            # New dict so SQLAlchemy JSON mutation is detected
-            base = dict(project.lockfile_json or {})
-            packages = dict(base.get("packages") or {})
-            lock = {
-                **base,
-                "packages": packages,
-                "analysis_ready": True,
-                "analysis_packages": list(req_lines),
-            }
-            project.lockfile_json = lock
-            db.add(project)
-            db.commit()
+            installed = list(overlay_lines)
         else:
-            failed = req_lines
-            logger.warning("LSP pip install failed for project %s: %s", project_id, proc.stderr[-500:])
+            failed = list(overlay_lines)
+            logger.warning(
+                "LSP pip install failed for project %s: %s",
+                project_id,
+                (proc.stderr or "")[-500:],
+            )
             return {
                 "ok": False,
                 "message": "Failed to install one or more packages into the analysis environment",
                 "installed": [],
                 "failed": failed,
-                "detail": (proc.stderr or proc.stdout)[-1000:],
+                "detail": (proc.stderr or proc.stdout or "")[-1000:],
             }
+
+    for dep in project.dependencies:
+        name = dep.package.name if dep.package else ""
+        dep.runtime_ready = bool(name and _is_runtime_ready_version(name, dep.locked_version))
+        dep.status = "locked"
+        db.add(dep)
+
+    analysis_packages = covered_shared + installed
+    base = dict(project.lockfile_json or {})
+    packages = dict(base.get("packages") or {})
+    lock = {
+        **base,
+        "packages": packages,
+        "analysis_ready": True,
+        "analysis_packages": analysis_packages,
+        "shared_analysis": shared_analysis_available(),
+        "analysis_python": project.python_version or ENHANCED_PYTHON_VERSION,
+    }
+    project.lockfile_json = lock
+    db.add(project)
+    db.commit()
 
     return {
         "ok": True,
-        "message": "Analysis environment refreshed" if installed else "No locked packages to install",
+        "message": (
+            "Analysis environment refreshed"
+            if (installed or covered_shared)
+            else "No locked packages to install"
+        ),
         "installed": installed,
+        "shared_covered": covered_shared,
         "failed": failed,
         "workspace": str(workspace),
+        "python_version": major_minor_python_version(
+            project.python_version or ENHANCED_PYTHON_VERSION
+        ),
+        "shared_analysis": shared_analysis_available(),
     }
 
 
@@ -221,7 +365,12 @@ def issue_ticket(db: Session, *, user: User, project_id: int) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="IntelliSense language server is disabled")
     project = _get_owned_project(db, user=user, project_id=project_id)
     workspace = workspace_for(user.id, project.id)
-    ensure_workspace_config(workspace, python_version=project.python_version)
+    runtime_id = _runtime_id_for_project_version(project.python_version)
+    ensure_workspace_config(
+        workspace,
+        python_version=project.python_version or ENHANCED_PYTHON_VERSION,
+        runtime_id=runtime_id,
+    )
     ensure_analysis_venv(workspace)
     sync_project_source(workspace, project.source_code)
 
@@ -238,6 +387,10 @@ def issue_ticket(db: Session, *, user: User, project_id: int) -> dict[str, Any]:
         "project_id": project.id,
         "ws_path": "/api/v1/lsp/ws",
         "pyright_available": _pyright_available(),
+        "python_version": major_minor_python_version(
+            project.python_version or ENHANCED_PYTHON_VERSION
+        ),
+        "shared_analysis": shared_analysis_available(),
     }
 
 
@@ -265,12 +418,31 @@ def lsp_status() -> dict[str, Any]:
         "active_sessions": len(_sessions),
         "max_sessions_per_user": MAX_SESSIONS_PER_USER,
         "max_document_bytes": MAX_DOCUMENT_BYTES,
+        "shared_analysis": shared_analysis_available(),
+        "shared_site_packages": shared_site_package_paths(),
+        "enhanced_python_version": ENHANCED_PYTHON_VERSION,
+        "standard_python_version": STANDARD_PYTHON_VERSION,
         "notes": [
             "IntelliSense uses isolated analysis environments, not Judge0.",
-            "Locked packages become completable after analysis-env refresh installs them.",
-            "Judge0 execution still has no third-party libraries unless an enhanced runtime is enabled.",
+            "Approved Enhanced packages resolve via a shared read-only analysis site-packages path.",
+            "Project-specific overlays install only non-baked locked packages into .analysis-venv.",
+            "Execution of third-party imports still requires the Enhanced runtime baked set.",
         ],
     }
+
+
+def _load_project_python_version(project_id: int) -> str:
+    from app.db.models import PythonProject
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        project = db.get(PythonProject, project_id)
+        if project and project.python_version:
+            return project.python_version
+        return ENHANCED_PYTHON_VERSION
+    finally:
+        db.close()
 
 
 async def start_session(*, user_id: int, project_id: int) -> LspSession:
@@ -281,7 +453,13 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         await stop_session(oldest_id)
 
     workspace = workspace_for(user_id, project_id)
-    ensure_workspace_config(workspace)
+    python_version = _load_project_python_version(project_id)
+    runtime_id = _runtime_id_for_project_version(python_version)
+    ensure_workspace_config(
+        workspace,
+        python_version=python_version,
+        runtime_id=runtime_id,
+    )
     ensure_analysis_venv(workspace)
 
     cmd = _pyright_cmd()
@@ -291,7 +469,12 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
             detail="Pyright language server is not installed. See language-server/README.md",
         )
 
-    logger.info("Starting Pyright LSP cmd=%s cwd=%s", cmd, workspace)
+    logger.info(
+        "Starting Pyright LSP cmd=%s cwd=%s python=%s",
+        cmd,
+        workspace,
+        major_minor_python_version(python_version),
+    )
     process = await asyncio.create_subprocess_exec(
         *cmd,
         stdin=asyncio.subprocess.PIPE,
@@ -316,7 +499,10 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         )
         raise HTTPException(
             status_code=503,
-            detail=f"Pyright language server failed to start (exit {process.returncode}): {detail or 'no stderr'}",
+            detail=(
+                f"Pyright language server failed to start "
+                f"(exit {process.returncode}): {detail or 'no stderr'}"
+            ),
         )
 
     session_id = secrets.token_urlsafe(24)
@@ -329,7 +515,12 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
     )
     _sessions[session_id] = session
     _user_sessions.setdefault(user_id, set()).add(session_id)
-    logger.info("LSP session started id=%s user=%s project=%s", session_id, user_id, project_id)
+    logger.info(
+        "LSP session started id=%s user=%s project=%s",
+        session_id,
+        user_id,
+        project_id,
+    )
     return session
 
 

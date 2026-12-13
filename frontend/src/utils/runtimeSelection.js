@@ -40,5 +40,14 @@ export function pickPythonRuntimeId(
 
 export function runtimeLabel(runtimes, runtimeId) {
   const item = (runtimes || []).find((r) => r.id === runtimeId)
-  return item?.name || runtimeId || null
+  if (!item) return runtimeId || null
+  const name = item.name || runtimeId
+  // Always surface the active execution Python version (Enhanced = 3.11.11).
+  if (item.python_version) return `${name} · Python ${item.python_version}`
+  return name
+}
+
+export function runtimePythonVersion(runtimes, runtimeId) {
+  const item = (runtimes || []).find((r) => r.id === runtimeId)
+  return item?.python_version || null
 }

@@ -253,14 +253,30 @@ export default function Compiler({ embedded = false }) {
       try {
         const projects = await listProjects()
         let current = projects.items?.[0]
+        const preferredRuntime = pickPythonRuntimeId(
+          runtimes,
+          loadRuntimeId(),
+          { defaultRuntimeId },
+        )
+        const preferredVersion =
+          (runtimes || []).find((r) => r.id === preferredRuntime)?.python_version ||
+          '3.11.11'
         if (!current) {
           current = await createProject({
             name: 'Code Studio Project',
             description: 'Auto-created for IntelliSense and packages',
             source_code: code || null,
+            python_version: preferredVersion,
           })
-        } else if (code) {
-          current = await updateProject(current.id, { source_code: code })
+        } else {
+          const patch = {}
+          if (code) patch.source_code = code
+          if (preferredVersion && current.python_version !== preferredVersion) {
+            patch.python_version = preferredVersion
+          }
+          if (Object.keys(patch).length) {
+            current = await updateProject(current.id, patch)
+          }
         }
         if (alive) setProjectId(current.id)
       } catch {
@@ -296,6 +312,10 @@ export default function Compiler({ embedded = false }) {
     }
     setRuntimeId(nextId)
     saveRuntimeId(nextId)
+    // Keep project analysis pythonVersion aligned with the selected execution runtime.
+    if (projectId && item?.python_version) {
+      updateProject(projectId, { python_version: item.python_version }).catch(() => {})
+    }
   }
 
   // Override stale saved runtime whenever catalogue says it is unavailable.

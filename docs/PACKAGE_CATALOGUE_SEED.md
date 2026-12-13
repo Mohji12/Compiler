@@ -23,6 +23,10 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
 
 The script is idempotent (safe to re-run). It also ensures default runtime rows exist.
 
+**Approval safety:** re-running the seed does **not** re-approve packages or versions an
+administrator previously set to `blocked`. New catalogue entries are still inserted as
+approved; existing blocked rows keep their status.
+
 ## Verify
 
 ```bash

@@ -1,0 +1,7 @@
+# Type stubs / stub packages for Pyright IntelliSense over the shared analysis env.
+# Keep aligned with enhanced-python-executor/requirements-runtime.txt pins.
+types-requests==2.31.0.20240406
+pandas-stubs==2.0.3.230814
+types-Pillow==10.2.0.20240520
+types-python-dateutil==2.8.19.20240106
+types-pytz==2023.3.1.1

@@ -164,21 +164,43 @@ export class PyrightLspSession {
     }
   }
 
-  request(method, params) {
+  request(method, params, { timeoutMs = 15000, signal } = {}) {
     const id = nextId++
     const payload = { jsonrpc: '2.0', id, method, params }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const cleanup = () => {
         this.pending.delete(id)
+        if (signal) signal.removeEventListener('abort', onAbort)
+      }
+      const onAbort = () => {
+        clearTimeout(timer)
+        cleanup()
+        // Best-effort cancel so Pyright can drop in-flight work.
+        this._send({ jsonrpc: '2.0', method: '$/cancelRequest', params: { id } })
+        reject(new Error(`LSP cancelled: ${method}`))
+      }
+      const timer = setTimeout(() => {
+        cleanup()
+        this._send({ jsonrpc: '2.0', method: '$/cancelRequest', params: { id } })
         reject(new Error(`LSP timeout: ${method}`))
-      }, 15000)
+      }, timeoutMs)
+      if (signal) {
+        if (signal.aborted) {
+          clearTimeout(timer)
+          onAbort()
+          return
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
       this.pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer)
+          cleanup()
           resolve(value)
         },
         reject: (err) => {
           clearTimeout(timer)
+          cleanup()
           reject(err)
         },
       })
@@ -212,15 +234,24 @@ export class PyrightLspSession {
     // Ready again after a short quiet period is handled by caller status updates
   }
 
-  async completion(position, triggerCharacter) {
-    const result = await this.request('textDocument/completion', {
-      textDocument: { uri: this.documentUri },
-      position,
-      context: triggerCharacter
-        ? { triggerKind: 2, triggerCharacter }
-        : { triggerKind: 1 },
-    })
-    return Array.isArray(result) ? result : result?.items || []
+  async completion(position, triggerCharacter, options = {}) {
+    if (this._completionAbort) this._completionAbort.abort()
+    this._completionAbort = new AbortController()
+    const result = await this.request(
+      'textDocument/completion',
+      {
+        textDocument: { uri: this.documentUri },
+        position,
+        context: triggerCharacter
+          ? { triggerKind: 2, triggerCharacter }
+          : { triggerKind: 1 },
+      },
+      { timeoutMs: options.timeoutMs ?? 8000, signal: this._completionAbort.signal },
+    )
+    // Pyright may return CompletionItem[] or CompletionList { items, isIncomplete }.
+    if (Array.isArray(result)) return result
+    if (result && Array.isArray(result.items)) return result.items
+    return []
   }
 
   async hover(position) {

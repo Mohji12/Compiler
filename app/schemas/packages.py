@@ -59,7 +59,7 @@ class PackageSearchResponse(BaseModel):
 class ProjectCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: Optional[str] = None
-    python_version: str = Field(default="3.8.1", max_length=32)
+    python_version: str = Field(default="3.11.11", max_length=32)
     source_code: Optional[str] = None
 
 

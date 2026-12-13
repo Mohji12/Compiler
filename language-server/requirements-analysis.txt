@@ -1,0 +1,7 @@
+# Shared, immutable analysis dependency set for Pyright (IntelliSense only).
+# Versions MUST match enhanced-python-executor/requirements-runtime.txt and
+# app/runtime/approved_python_packages.APPROVED_EXECUTION_PACKAGES.
+# Installed once into /opt/analysis-runtime — not into FastAPI /opt/venv.
+
+-r ../enhanced-python-executor/requirements-runtime.txt
+-r requirements-analysis-stubs.txt

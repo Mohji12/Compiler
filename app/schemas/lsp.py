@@ -15,6 +15,8 @@ class LspTicketResponse(BaseModel):
     project_id: int
     ws_path: str
     pyright_available: bool
+    python_version: Optional[str] = None
+    shared_analysis: Optional[bool] = None
 
 
 class LspStatusResponse(BaseModel):
@@ -24,6 +26,10 @@ class LspStatusResponse(BaseModel):
     max_sessions_per_user: int
     max_document_bytes: int
     notes: List[str]
+    shared_analysis: Optional[bool] = None
+    shared_site_packages: List[str] = Field(default_factory=list)
+    enhanced_python_version: Optional[str] = None
+    standard_python_version: Optional[str] = None
 
 
 class LspRefreshResponse(BaseModel):
@@ -33,3 +39,6 @@ class LspRefreshResponse(BaseModel):
     failed: List[str] = []
     detail: Optional[str] = None
     workspace: Optional[str] = None
+    shared_covered: List[str] = Field(default_factory=list)
+    python_version: Optional[str] = None
+    shared_analysis: Optional[bool] = None

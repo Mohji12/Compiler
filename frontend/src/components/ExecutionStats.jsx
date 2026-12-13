@@ -18,7 +18,12 @@ export default function ExecutionStats({ result }) {
     {
       icon: HardDrive,
       label: 'Memory',
-      value: result?.memory_kb != null ? `${result.memory_kb} KB` : '—',
+      value: (() => {
+        if (!result) return '—'
+        const kb = result.memory_kb
+        if (kb == null || Number(kb) <= 0) return 'Unavailable'
+        return `${kb} KB`
+      })(),
     },
   ]
 
