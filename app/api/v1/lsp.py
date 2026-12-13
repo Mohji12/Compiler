@@ -48,7 +48,9 @@ def _gateway_handle_server_request(
     """Answer Pyright server→client requests in the gateway so the LS never blocks."""
     if method == "workspace/configuration":
         items = (params or {}).get("items") or []
-        return [None] * len(items)
+        # Return empty objects (no client overrides). Bare null can clear
+        # python.analysis settings and wipe file-based extraPaths / interpreter.
+        return [{} for _ in items]
     if method == "workspace/workspaceFolders":
         return [{"uri": root_uri, "name": f"project-{project_id}"}]
     if method in {"window/workDoneProgress/create", "client/registerCapability"}:
@@ -328,7 +330,11 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 caps = params.setdefault("capabilities", {})
                 workspace_caps = caps.setdefault("workspace", {})
                 workspace_caps.pop("workspaceFolders", None)
-                # Do not force configuration:True — leave whatever the client sent.
+                # Never advertise configuration — null/empty replies historically
+                # overrode pyrightconfig.json dependency resolution on EC2.
+                workspace_caps.pop("configuration", None)
+                if not workspace_caps:
+                    caps.pop("workspace", None)
                 # Gateway still answers workspace/configuration if Pyright asks.
 
             if method == "textDocument/didChange":

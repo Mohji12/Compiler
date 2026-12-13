@@ -294,6 +294,13 @@ def ensure_workspace_config(
     # Permanent: top-level extraPaths must survive every rewrite (EC2 confirmed need).
     if top_level_extra:
         config["extraPaths"] = top_level_extra
+    elif py_mm.startswith("3.11"):
+        logger.warning(
+            "LSP workspace %s missing shared analysis site-packages "
+            "(expected %s); numpy/pandas imports will be unresolved",
+            workspace,
+            DEFAULT_SHARED_SITE_PACKAGES,
+        )
 
     meta = {
         "analysis_python_full": full_version,
@@ -593,11 +600,20 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
             detail="Pyright language server is not installed. See language-server/README.md",
         )
 
+    cfg_path = workspace / "pyrightconfig.json"
+    try:
+        cfg_preview = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except Exception:
+        cfg_preview = {}
     logger.info(
-        "Starting Pyright LSP cmd=%s cwd=%s python=%s",
+        "Starting Pyright LSP cmd=%s cwd=%s python=%s runtime=%s "
+        "extraPaths=%s pythonVersion=%s",
         cmd,
         workspace,
         major_minor_python_version(python_version),
+        runtime_id,
+        cfg_preview.get("extraPaths") or [],
+        cfg_preview.get("pythonVersion"),
     )
     process = await asyncio.create_subprocess_exec(
         *cmd,

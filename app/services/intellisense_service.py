@@ -100,7 +100,7 @@ async def _rpc(
             result: Any = None
             if method == "workspace/configuration":
                 items = (message.get("params") or {}).get("items") or []
-                result = [None] * len(items)
+                result = [{} for _ in items]
             elif method == "workspace/workspaceFolders":
                 result = [
                     {

@@ -48,6 +48,7 @@ export class PyrightLspSession {
     this.onStatus = null
     this.onDiagnostics = null
     this.documentVersion = 1
+    this._lastSyncedText = null
   }
 
   setStatus(next) {
@@ -162,7 +163,8 @@ export class PyrightLspSession {
         let result = null
         if (msg.method === 'workspace/configuration') {
           const items = msg.params?.items || []
-          result = items.map(() => null)
+          // Empty objects = no overrides (null can clear analysis settings).
+          result = items.map(() => ({}))
         } else if (msg.method === 'workspace/workspaceFolders') {
           result = this.rootUri
             ? [{ uri: this.rootUri, name: 'project' }]
@@ -229,6 +231,7 @@ export class PyrightLspSession {
 
   openDocument(text) {
     this.documentVersion = 1
+    this._lastSyncedText = text
     this.notify('textDocument/didOpen', {
       textDocument: {
         uri: this.documentUri,
@@ -239,14 +242,34 @@ export class PyrightLspSession {
     })
   }
 
-  changeDocument(text) {
+  /**
+   * Full-document sync to Pyright. No-ops when text is unchanged.
+   * Must run before completion/hover when Monaco may be ahead of React state
+   * (debounced didChange alone caused empty completions in ~2ms on EC2).
+   */
+  syncDocument(text) {
+    const next = text ?? ''
+    if (next === this._lastSyncedText) return false
+    this._lastSyncedText = next
     this.documentVersion += 1
     this.setStatus('analyzing')
     this.notify('textDocument/didChange', {
       textDocument: { uri: this.documentUri, version: this.documentVersion },
-      contentChanges: [{ text }],
+      contentChanges: [{ text: next }],
     })
-    // Ready again after a short quiet period is handled by caller status updates
+    return true
+  }
+
+  changeDocument(text) {
+    this.syncDocument(text)
+  }
+
+  _completionItems(result) {
+    if (Array.isArray(result)) return { items: result, isIncomplete: false }
+    if (result && Array.isArray(result.items)) {
+      return { items: result.items, isIncomplete: Boolean(result.isIncomplete) }
+    }
+    return { items: [], isIncomplete: false }
   }
 
   async completion(position, triggerCharacter, options = {}) {
@@ -256,21 +279,33 @@ export class PyrightLspSession {
       typeof triggerCharacter === 'string' && triggerCharacter.length === 1
         ? triggerCharacter
         : undefined
-    const result = await this.request(
-      'textDocument/completion',
-      {
-        textDocument: { uri: this.documentUri },
-        position,
-        context: trigger
-          ? { triggerKind: 2, triggerCharacter: trigger }
-          : { triggerKind: 1 },
-      },
-      { timeoutMs: options.timeoutMs ?? 12000, signal: this._completionAbort.signal },
-    )
-    // Pyright may return CompletionItem[] or CompletionList { items, isIncomplete }.
-    if (Array.isArray(result)) return result
-    if (result && Array.isArray(result.items)) return result.items
-    return []
+    const params = {
+      textDocument: { uri: this.documentUri },
+      position,
+      context: trigger
+        ? { triggerKind: 2, triggerCharacter: trigger }
+        : { triggerKind: 1 },
+    }
+    const timeoutMs = options.timeoutMs ?? 12000
+    const signal = this._completionAbort.signal
+    let result = await this.request('textDocument/completion', params, {
+      timeoutMs,
+      signal,
+    })
+    let { items, isIncomplete } = this._completionItems(result)
+    // Pyright can answer instantly with isIncomplete+[] right after didChange.
+    // One short retry matches real analysis without inventing suggestions.
+    if (!items.length && isIncomplete && !signal.aborted) {
+      await new Promise((r) => setTimeout(r, 350))
+      if (!signal.aborted) {
+        result = await this.request('textDocument/completion', params, {
+          timeoutMs,
+          signal,
+        })
+        ;({ items } = this._completionItems(result))
+      }
+    }
+    return items
   }
 
   async hover(position) {

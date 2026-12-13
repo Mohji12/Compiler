@@ -460,3 +460,326 @@ def test_b_fastapi_websocket_math_completion():
     finally:
         server.should_exit = True
         thread.join(timeout=5)
+
+
+def _start_live_server():
+    pytest.importorskip("websockets")
+    import socket
+
+    import uvicorn
+
+    if not lsp_service._pyright_available():
+        pytest.skip("pyright-langserver not installed")
+
+    host = "127.0.0.1"
+    with socket.socket() as s:
+        s.bind((host, 0))
+        port = s.getsockname()[1]
+    base = f"http://{host}:{port}"
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    for _ in range(50):
+        try:
+            if requests.get(f"{base}/api/v1/health/live", timeout=0.5).status_code == 200:
+                break
+        except Exception:
+            time.sleep(0.1)
+    else:
+        server.should_exit = True
+        pytest.fail("uvicorn failed to start")
+    return host, port, base, server, thread
+
+
+def test_b_websocket_completion_after_didchange_flush():
+    """Regression: completion immediately after didChange must not return [].
+
+    Reproduces the Monaco race where trigger-on-`.` fires before debounced sync —
+    EC2 logged items=0 duration_ms=2 with a matching response id.
+    """
+    import asyncio
+
+    import websockets
+
+    host, port, base, server, thread = _start_live_server()
+    try:
+        headers = _auth_headers_via(base)
+        project = requests.post(
+            f"{base}/api/v1/projects",
+            headers=headers,
+            json={"name": f"WS Flush {uuid4().hex[:6]}", "python_version": "3.11.11"},
+            timeout=60,
+        ).json()
+        ticket = requests.post(
+            f"{base}/api/v1/lsp/ticket",
+            headers=headers,
+            json={"project_id": project["id"]},
+            timeout=120,
+        ).json()
+
+        async def _run() -> list[str]:
+            uri = f"ws://{host}:{port}/api/v1/lsp/ws?ticket={ticket['ticket']}"
+            async with websockets.connect(uri, open_timeout=30, max_size=8_000_000) as ws:
+                session = json.loads(await asyncio.wait_for(ws.recv(), timeout=60))
+                root_uri = session["params"]["rootUri"]
+                document_uri = session["params"].get("documentUri") or (
+                    f"{root_uri.rstrip('/')}/main.py"
+                )
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "initialize",
+                            "params": {
+                                "processId": None,
+                                "rootUri": root_uri,
+                                "capabilities": {
+                                    "textDocument": {
+                                        "completion": {"contextSupport": True}
+                                    }
+                                },
+                            },
+                        }
+                    )
+                )
+                while True:
+                    msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
+                    if msg.get("id") == 1 and "result" in msg:
+                        break
+                await ws.send(
+                    json.dumps({"jsonrpc": "2.0", "method": "initialized", "params": {}})
+                )
+                # Open WITHOUT the trailing dot — mirrors stale Monaco→LSP buffer.
+                stale = "import math\nx = math\n"
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "method": "textDocument/didOpen",
+                            "params": {
+                                "textDocument": {
+                                    "uri": document_uri,
+                                    "languageId": "python",
+                                    "version": 1,
+                                    "text": stale,
+                                }
+                            },
+                        }
+                    )
+                )
+                await asyncio.sleep(0.3)
+                # Flush full document then complete immediately (frontend syncDocument).
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "method": "textDocument/didChange",
+                            "params": {
+                                "textDocument": {
+                                    "uri": document_uri,
+                                    "version": 2,
+                                },
+                                "contentChanges": [{"text": SOURCE}],
+                            },
+                        }
+                    )
+                )
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 2,
+                            "method": "textDocument/completion",
+                            "params": {
+                                "textDocument": {"uri": document_uri},
+                                "position": {
+                                    "line": 1,
+                                    "character": len("x = math."),
+                                },
+                                "context": {
+                                    "triggerKind": 2,
+                                    "triggerCharacter": ".",
+                                },
+                            },
+                        }
+                    )
+                )
+                t0 = time.time()
+                while time.time() - t0 < 15:
+                    msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                    if msg.get("id") == 2:
+                        result = msg.get("result")
+                        items = (
+                            result
+                            if isinstance(result, list)
+                            else (result or {}).get("items") or []
+                        )
+                        return [str(i.get("label")) for i in items]
+                raise AssertionError("no completion after didChange flush")
+
+        labels = asyncio.run(_run())
+        assert labels, "expected math completions after didChange flush"
+        assert any(x in labels for x in ("sqrt", "sin", "cos")), labels[:40]
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
+
+
+def test_b_websocket_numpy_pandas_completions(tmp_path: Path, monkeypatch):
+    """Authenticated WS completions for np./pd. against a fake analysis site-packages."""
+    import asyncio
+
+    import websockets
+
+    shared = tmp_path / "analysis-site-packages"
+    # Minimal importable packages so Pyright resolves attributes from library code.
+    (shared / "numpy").mkdir(parents=True)
+    (shared / "numpy" / "__init__.py").write_text(
+        "def mean(a):\n    ...\n\ndef array(a):\n    ...\n",
+        encoding="utf-8",
+    )
+    (shared / "pandas").mkdir(parents=True)
+    (shared / "pandas" / "__init__.py").write_text(
+        "class DataFrame:\n    pass\n\ndef read_csv(path):\n    ...\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ANALYSIS_SITE_PACKAGES", str(shared))
+    # Bypass resolve-equality guard for this temp path.
+    monkeypatch.setattr(
+        lsp_service,
+        "_server_controlled_analysis_candidates",
+        lambda: [str(shared)],
+    )
+    monkeypatch.setattr(
+        lsp_service,
+        "_is_server_controlled_analysis_path",
+        lambda path: Path(path).resolve() == shared.resolve(),
+    )
+
+    host, port, base, server, thread = _start_live_server()
+    try:
+        headers = _auth_headers_via(base)
+        project = requests.post(
+            f"{base}/api/v1/projects",
+            headers=headers,
+            json={
+                "name": f"WS NP PD {uuid4().hex[:6]}",
+                "python_version": "3.11.11",
+            },
+            timeout=60,
+        ).json()
+        ticket = requests.post(
+            f"{base}/api/v1/lsp/ticket",
+            headers=headers,
+            json={"project_id": project["id"]},
+            timeout=120,
+        ).json()
+        assert ticket.get("shared_analysis") is True
+
+        np_source = "import numpy as np\nx = np.\n"
+        pd_source = "import pandas as pd\nx = pd.\n"
+
+        async def _complete(source: str, needle: tuple[str, ...]) -> list[str]:
+            # Fresh ticket per document to avoid cross-talk.
+            t = requests.post(
+                f"{base}/api/v1/lsp/ticket",
+                headers=headers,
+                json={"project_id": project["id"]},
+                timeout=120,
+            ).json()
+            uri = f"ws://{host}:{port}/api/v1/lsp/ws?ticket={t['ticket']}"
+            async with websockets.connect(uri, open_timeout=30, max_size=8_000_000) as ws:
+                session = json.loads(await asyncio.wait_for(ws.recv(), timeout=60))
+                root_uri = session["params"]["rootUri"]
+                document_uri = session["params"].get("documentUri") or (
+                    f"{root_uri.rstrip('/')}/main.py"
+                )
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "initialize",
+                            "params": {
+                                "processId": None,
+                                "rootUri": root_uri,
+                                "capabilities": {
+                                    "textDocument": {
+                                        "completion": {"contextSupport": True}
+                                    }
+                                },
+                            },
+                        }
+                    )
+                )
+                while True:
+                    msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
+                    if msg.get("id") == 1 and "result" in msg:
+                        break
+                await ws.send(
+                    json.dumps({"jsonrpc": "2.0", "method": "initialized", "params": {}})
+                )
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "method": "textDocument/didOpen",
+                            "params": {
+                                "textDocument": {
+                                    "uri": document_uri,
+                                    "languageId": "python",
+                                    "version": 1,
+                                    "text": source,
+                                }
+                            },
+                        }
+                    )
+                )
+                # Allow analysis of third-party modules.
+                await asyncio.sleep(1.5)
+                line = source.strip().splitlines()[-1]
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 2,
+                            "method": "textDocument/completion",
+                            "params": {
+                                "textDocument": {"uri": document_uri},
+                                "position": {
+                                    "line": 1,
+                                    "character": len(line),
+                                },
+                                "context": {
+                                    "triggerKind": 2,
+                                    "triggerCharacter": ".",
+                                },
+                            },
+                        }
+                    )
+                )
+                t0 = time.time()
+                while time.time() - t0 < 20:
+                    msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=20))
+                    if msg.get("id") == 2:
+                        result = msg.get("result")
+                        items = (
+                            result
+                            if isinstance(result, list)
+                            else (result or {}).get("items") or []
+                        )
+                        labels = [str(i.get("label")) for i in items]
+                        assert labels, f"empty completions for {needle}"
+                        assert any(n in labels for n in needle), labels[:50]
+                        return labels
+                raise AssertionError(f"no completion for {needle}")
+
+        asyncio.run(_complete(np_source, ("mean", "array")))
+        asyncio.run(_complete(pd_source, ("DataFrame", "read_csv")))
+        # Ticket already consumed above; first ticket unused is fine.
+        _ = ticket
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)

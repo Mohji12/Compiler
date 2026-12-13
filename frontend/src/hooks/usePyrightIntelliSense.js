@@ -87,7 +87,9 @@ export default function usePyrightIntelliSense({
       try {
         await session.connect({ projectId })
         if (cancelled) return
-        session.openDocument(value || '')
+        // Prefer live Monaco buffer over possibly-stale React value.
+        const initial = editor.getModel()?.getValue() ?? value ?? ''
+        session.openDocument(initial)
         registerProviders()
         setStatus('ready')
       } catch (err) {
@@ -100,12 +102,31 @@ export default function usePyrightIntelliSense({
       disposablesRef.current.forEach((d) => d.dispose())
       disposablesRef.current = []
 
+      // Keep Pyright in lockstep with Monaco (not only debounced React value).
+      const model = editor.getModel()
+      if (model) {
+        disposablesRef.current.push(
+          model.onDidChangeContent(() => {
+            if (!session.ready) return
+            if (debounceRef.current) clearTimeout(debounceRef.current)
+            debounceRef.current = setTimeout(() => {
+              session.syncDocument(model.getValue())
+              setStatus('ready')
+            }, 120)
+          }),
+        )
+      }
+
       disposablesRef.current.push(
         monaco.languages.registerCompletionItemProvider('python', {
           triggerCharacters: ['.', '"', "'"],
           provideCompletionItems: async (model, position, context) => {
             if (!session.ready) return { suggestions: [] }
             try {
+              // Flush Monaco→Pyright before completion so position matches text.
+              // Without this, trigger-on-`.` races the debounced didChange and
+              // Pyright returns items=0 in ~2ms (EC2 Phase 15.16 evidence).
+              session.syncDocument(model.getValue())
               const trigger =
                 context?.triggerCharacter ||
                 model.getValueInRange({
@@ -154,6 +175,7 @@ export default function usePyrightIntelliSense({
           provideHover: async (model, position) => {
             if (!session.ready) return null
             try {
+              session.syncDocument(model.getValue())
               const result = await session.hover({
                 line: position.lineNumber - 1,
                 character: position.column - 1,
@@ -177,6 +199,7 @@ export default function usePyrightIntelliSense({
           provideSignatureHelp: async (model, position) => {
             if (!session.ready) return null
             try {
+              session.syncDocument(model.getValue())
               const result = await session.signatureHelp({
                 line: position.lineNumber - 1,
                 character: position.column - 1,
@@ -219,15 +242,17 @@ export default function usePyrightIntelliSense({
   useEffect(() => {
     const session = sessionRef.current
     if (!session?.ready) return undefined
+    // Prefer Monaco model; fall back to React value when model is unavailable.
+    const text = editor?.getModel()?.getValue() ?? value ?? ''
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
-      session.changeDocument(value || '')
+      session.syncDocument(text)
       setStatus('ready')
-    }, 250)
+    }, 120)
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [value])
+  }, [value, editor])
 
   return { status, diagnostics, sessionRef }
 }
