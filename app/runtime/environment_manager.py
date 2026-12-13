@@ -94,14 +94,16 @@ def trusted_analysis_python_if_present(spec: RuntimeSpec | None = None) -> Optio
 
 
 def pyright_process_env() -> dict[str, str]:
-    """PATH so Pyright discovers analysis-runtime python, not FastAPI /opt/venv."""
+    """Environment for pyright-langserver.
+
+    Do **not** prepend /opt/analysis-runtime/bin to PATH. Pyright then treats
+    that venv as the default workspace, logs a file/directory error +
+    "No source files found", and never loads the tenant pyrightconfig.json.
+    Third-party imports come from extraPaths in the generated config.
+    """
     env = os.environ.copy()
-    bindir = Path(ANALYSIS_PYTHON_POSIX).parent
-    win = Path("/opt/analysis-runtime/Scripts")
-    if bindir.is_dir():
-        env["PATH"] = f"{bindir}{os.pathsep}{env.get('PATH', '')}"
-    elif win.is_dir():
-        env["PATH"] = f"{win}{os.pathsep}{env.get('PATH', '')}"
+    env.pop("VIRTUAL_ENV", None)
+    env.pop("PYTHONHOME", None)
     return env
 
 

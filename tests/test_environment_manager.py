@@ -11,6 +11,7 @@ from app.runtime.environment_manager import (
     assert_no_client_interpreter,
     build_pyright_config,
     package_status,
+    pyright_process_env,
     resolve_runtime,
     write_pyright_config,
 )
@@ -40,6 +41,14 @@ def test_standard_runtime_omits_third_party_extra_paths(tmp_path: Path):
     cfg, _meta = build_pyright_config(tmp_path, runtime_id="python-standard")
     extra = cfg.get("extraPaths") or []
     assert ANALYSIS_SITE_PACKAGES_POSIX not in extra
+
+
+def test_pyright_env_does_not_hijack_workspace(monkeypatch):
+    monkeypatch.setenv("PATH", "/opt/venv/bin:/usr/bin")
+    monkeypatch.setenv("VIRTUAL_ENV", "/opt/analysis-runtime")
+    env = pyright_process_env()
+    assert not env["PATH"].startswith("/opt/analysis-runtime")
+    assert "VIRTUAL_ENV" not in env
 
 
 def test_client_interpreter_rejected():

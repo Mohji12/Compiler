@@ -131,10 +131,19 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
 
     assert session.process.stdin and session.process.stdout
     reader = lsp_service.LspFrameReader(session.process.stdout)
-    root_uri = session.workspace.as_uri()
-    document_uri = (session.workspace / "main.py").as_uri()
-    extra_paths = lsp_service.extra_paths_for_workspace(session.workspace)
-    python_path = lsp_service.analysis_interpreter_path()
+    workspace = session.workspace.resolve()
+    root_uri = workspace.as_uri()
+    document_uri = (workspace / "main.py").as_uri()
+    extra_paths = lsp_service.extra_paths_for_workspace(workspace)
+    python_path = None
+    logger.info(
+        "lsp_gateway bind session=%s cwd=%s rootUri=%s documentUri=%s extraPaths=%s",
+        session.session_id,
+        workspace,
+        root_uri,
+        document_uri,
+        extra_paths,
+    )
     pending_started: dict[Any, float] = {}
     stdin_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue()
     outbound_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue(
@@ -307,7 +316,6 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 "rootUri": root_uri,
                 "documentUri": document_uri,
                 "extraPaths": extra_paths,
-                "pythonPath": python_path,
             },
         }
     )
@@ -340,26 +348,28 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 # bridge (initialize succeeds; no further stdout / completion timeout).
                 # Confirmed by scripts/_probe_init_bisect.py: folders=TIMEOUT, config=OK.
                 params["rootUri"] = root_uri
-                params.pop("rootPath", None)
+                # POSIX path string matches subprocess cwd. Omitting this on Linux
+                # let Pyright fall back to a "default workspace" (often /app or the
+                # analysis venv) → "No source files found".
+                params["rootPath"] = str(workspace)
                 params.pop("workspaceFolders", None)
                 caps = params.setdefault("capabilities", {})
                 workspace_caps = caps.setdefault("workspace", {})
                 workspace_caps.pop("workspaceFolders", None)
-                # Never advertise configuration — null/empty replies historically
-                # overrode pyrightconfig.json dependency resolution on EC2.
                 workspace_caps.pop("configuration", None)
                 if not workspace_caps:
                     caps.pop("workspace", None)
                 opts = params.get("initializationOptions")
                 if not isinstance(opts, dict):
                     opts = {}
-                    params["initializationOptions"] = opts
-                if extra_paths:
-                    opts["extraPaths"] = extra_paths
-                    opts["autoSearchPaths"] = True
-                if python_path:
-                    opts["pythonPath"] = python_path
-                # Gateway still answers workspace/configuration if Pyright asks.
+                opts.pop("pythonPath", None)
+                opts.pop("venvPath", None)
+                opts.pop("venv", None)
+                # extraPaths belong in pyrightconfig.json. Repeating them here plus
+                # autoSearchPaths caused Pyright to treat site-packages as a workspace.
+                opts.pop("extraPaths", None)
+                opts["autoSearchPaths"] = False
+                params["initializationOptions"] = opts
 
             if method == "textDocument/didChange":
                 changes = payload.get("params", {}).get("contentChanges") or []

@@ -235,6 +235,31 @@ def test_lsp_status_reports_shared_analysis_fields():
     assert data["standard_python_version"] == "3.8.1"
 
 
+def test_extra_paths_follow_project_runtime_not_default(tmp_path: Path):
+    enhanced = tmp_path / "enhanced"
+    standard = tmp_path / "standard"
+    enhanced.mkdir()
+    standard.mkdir()
+    lsp_service.ensure_workspace_config(
+        enhanced, python_version="3.11.11", runtime_id="python-enhanced"
+    )
+    lsp_service.ensure_workspace_config(
+        standard, python_version="3.8.1", runtime_id="python-standard"
+    )
+    enhanced_paths = lsp_service.extra_paths_for_workspace(enhanced)
+    standard_paths = lsp_service.extra_paths_for_workspace(standard)
+    cfg_e = json.loads((enhanced / "pyrightconfig.json").read_text(encoding="utf-8"))
+    cfg_s = json.loads((standard / "pyrightconfig.json").read_text(encoding="utf-8"))
+    assert enhanced_paths == (
+        (cfg_e.get("executionEnvironments") or [{}])[0].get("extraPaths") or []
+    )
+    assert standard_paths == (
+        (cfg_s.get("executionEnvironments") or [{}])[0].get("extraPaths") or []
+    )
+    meta = json.loads((enhanced / ".analysis-meta.json").read_text(encoding="utf-8"))
+    assert meta.get("runtime_id") in {"python-enhanced", "python-with-libs"}
+
+
 def test_configuration_item_keeps_extra_paths():
     extra = ["/opt/analysis-runtime/lib/python3.11/site-packages"]
     py = "/opt/analysis-runtime/bin/python"
@@ -251,11 +276,21 @@ def test_configuration_item_keeps_extra_paths():
         extra_paths=extra,
         python_path=py,
     )
-    assert python_section["pythonPath"] == py
+    assert "pythonPath" not in python_section
     assert python_section["analysis"]["extraPaths"] == extra
+    assert (
+        lsp_service.configuration_item_result(
+            {"section": "python.pythonPath"},
+            extra_paths=extra,
+            python_path=py,
+        )
+        is None
+    )
     analysis = lsp_service.configuration_item_result(
         {"section": "python.analysis"},
         extra_paths=extra,
         python_path=py,
     )
     assert analysis["extraPaths"] == extra
+    assert analysis["autoSearchPaths"] is False
+    assert python_section["analysis"]["autoSearchPaths"] is False

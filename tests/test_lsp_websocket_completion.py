@@ -41,6 +41,13 @@ def _auth_headers_via(base: str | None = None):
     return {"Authorization": f"Bearer {token}"}
 
 
+def _assert_tenant_workspace_uris(root_uri: str, document_uri: str) -> None:
+    assert "analysis-runtime" not in root_uri
+    assert "lsp-workspaces" in root_uri or "project_" in root_uri
+    assert "main.py" in document_uri
+    assert document_uri.startswith(root_uri.rstrip("/"))
+
+
 def _pyright_or_skip():
     if not lsp_service._pyright_available():
         pytest.skip("pyright-langserver not installed")
@@ -261,6 +268,7 @@ def test_b_fastapi_websocket_math_completion():
                     session["params"].get("documentUri")
                     or f"{root_uri.rstrip('/')}/main.py"
                 )
+                _assert_tenant_workspace_uris(root_uri, document_uri)
 
                 # Minimal initialize — do not advertise workspaceFolders (stalls
                 # pyright after didOpen). Gateway also strips that capability.
@@ -703,6 +711,7 @@ def test_b_websocket_numpy_pandas_completions(tmp_path: Path, monkeypatch):
                 document_uri = session["params"].get("documentUri") or (
                     f"{root_uri.rstrip('/')}/main.py"
                 )
+                _assert_tenant_workspace_uris(root_uri, document_uri)
                 await ws.send(
                     json.dumps(
                         {

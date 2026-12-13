@@ -137,9 +137,7 @@ export class PyrightLspSession {
         },
       },
       initializationOptions: {
-        extraPaths: this.extraPaths,
-        autoSearchPaths: true,
-        ...(this.pythonPath ? { pythonPath: this.pythonPath } : {}),
+        autoSearchPaths: false,
       },
     })
 
@@ -196,16 +194,15 @@ export class PyrightLspSession {
               return {
                 extraPaths: this.extraPaths || [],
                 useLibraryCodeForTypes: true,
-                autoSearchPaths: true,
+                autoSearchPaths: false,
               }
             }
             if (section === 'python') {
               return {
-                pythonPath: this.pythonPath || undefined,
                 analysis: {
                   extraPaths: this.extraPaths || [],
                   useLibraryCodeForTypes: true,
-                  autoSearchPaths: true,
+                  autoSearchPaths: false,
                 },
               }
             }

@@ -192,10 +192,20 @@ def pyright_subprocess_env() -> dict[str, str]:
 
 
 def extra_paths_for_workspace(workspace: Path) -> list[str]:
-    """Shared analysis roots plus overlay, including canonical Enhanced extraPaths."""
+    """Shared analysis roots plus overlay for this project's generated config."""
     from app.runtime.environment_manager import resolve_import_paths, resolve_runtime
 
-    spec = resolve_runtime()
+    runtime_id = None
+    python_version = None
+    meta_path = workspace / ".analysis-meta.json"
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            runtime_id = meta.get("runtime_id")
+            python_version = meta.get("analysis_python_full")
+        except Exception:
+            pass
+    spec = resolve_runtime(runtime_id=runtime_id, python_version=python_version)
     _top, env_paths = resolve_import_paths(workspace, spec)
     return env_paths
 
@@ -211,20 +221,17 @@ def configuration_item_result(
     analysis_block = {
         "extraPaths": list(extra_paths),
         "useLibraryCodeForTypes": True,
-        "autoSearchPaths": True,
+        "autoSearchPaths": False,
     }
     if section in {"python.analysis.extraPaths", "python.autoComplete.extraPaths"}:
         return list(extra_paths)
     if section in {"python.pythonPath", "python.defaultInterpreterPath"}:
-        return python_path
+        # Do not point Pyright at analysis-runtime as the workspace root.
+        return None
     if section == "python.analysis":
         return analysis_block
     if section == "python":
-        result: dict[str, Any] = {"analysis": analysis_block}
-        if python_path:
-            result["pythonPath"] = python_path
-            result["defaultInterpreterPath"] = python_path
-        return result
+        return {"analysis": analysis_block}
     return {}
 
 
@@ -567,7 +574,7 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         oldest_id = min(owned, key=lambda sid: _sessions[sid].created_at)
         await stop_session(oldest_id)
 
-    workspace = workspace_for(user_id, project_id)
+    workspace = workspace_for(user_id, project_id).resolve()
     python_version = _load_project_python_version(project_id)
     runtime_id = _runtime_id_for_project_version(python_version)
     ensure_workspace_config(
@@ -596,7 +603,9 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         workspace,
         major_minor_python_version(python_version),
         runtime_id,
-        cfg_preview.get("extraPaths") or [],
+        (cfg_preview.get("executionEnvironments") or [{}])[0].get("extraPaths")
+        or cfg_preview.get("extraPaths")
+        or [],
         cfg_preview.get("pythonVersion"),
     )
     process = await asyncio.create_subprocess_exec(
