@@ -1,71 +1,68 @@
 # Phase 15.16 — LSP Gateway Completion Hang Fix
 
-## Exact root cause
+## Exact root cause (confirmed)
 
-Two cooperating defects caused Monaco to stay on **Loading…** with **no WebSocket response for `textDocument/completion` id=2** even though `initialize` succeeded:
+**Faulty file / lines (pre-fix):** `app/api/v1/lsp.py` initialize rewrite (~319–338)
 
-### 1. Pyright-langserver stall from `venv` / `venvPath` (primary)
+The gateway **forced** these onto every client `initialize`:
 
-`ensure_workspace_config()` wrote:
-
-```json
-"venvPath": ".",
-"venv": ".analysis-venv"
+```python
+params["workspaceFolders"] = [{"uri": root_uri, "name": f"project-{…}"}]
+workspace_caps["configuration"] = True   # injected when missing
+workspace_caps.setdefault("workspaceFolders", True)
 ```
 
-Local reproduction (same `pyright-langserver --stdio` binary):
+The frontend also advertised `workspace.workspaceFolders: true` and sent a `workspaceFolders` array (`frontend/src/services/lspClient.js`).
 
-| Config | After `didOpen` | `textDocument/completion` |
-|--------|-----------------|---------------------------|
-| Minimal `{ pythonVersion, typeCheckingMode }` | diagnostics arrive | **84 items** incl. `sqrt`/`sin`/`cos` (~seconds) |
-| Generated config **with** `venv` → `.analysis-venv` | no diagnostics | **no response** (15–90s+) |
-| Generated config **without** `venv`, `extraPaths` + `exclude` | works | real suggestions |
+### Diagnostic proof (local, same `pyright-langserver --stdio`)
 
-So the language server accepted `initialize` / `initialized` / `didOpen`, then **blocked its message loop** while resolving the empty/partial analysis venv, and never answered completion. The gateway was still writing requests to stdin; stdout simply never produced id=2.
+| Initialize shape | After `didOpen` | `textDocument/completion` |
+|------------------|-----------------|---------------------------|
+| Minimal (`rootUri` + textDocument completion caps) | diagnostics / log messages | **84 items**, `sqrt`/`sin`/`cos` |
+| `workspace.workspaceFolders: true` (+ folders array) | **no messages** | **TIMEOUT** |
+| `workspace.configuration: true` only | config requests answered | **84 items OK** |
+| Both folders + configuration (old gateway shape) | **no messages** | **TIMEOUT** |
 
-Faulty generation lived in `app/services/lsp_service.py` `ensure_workspace_config()` (previously setting `venv` / `venvPath`). Configs now omit those keys and **exclude** `.analysis-venv` from the program (overlay packages still arrive via `extraPaths`).
+Scripts: `scripts/_probe_gateway_protocol.py`, `scripts/_probe_init_bisect.py`.
 
-### 2. Gateway did not answer server→client requests in-process (secondary)
+So: initialize still succeeded, stdin writes for `didOpen` / `completion` completed (`write-ok` logs), but Pyright never emitted further stdout — matching EC2 `lsp_gateway dir=client->pyright method=textDocument/completion` with no `pyright->client` reply.
 
-`app/api/v1/lsp.py` only forwarded Pyright messages to the browser. The browser replied to server requests with `{ result: null }`. For `workspace/configuration`, LSP expects an **array**. Combined with (1), this made hangs more likely under load. The gateway now answers `workspace/configuration`, `workspace/workspaceFolders`, `client/registerCapability`, and `window/workDoneProgress/create` itself (with a stdin lock) and does not double-forward those requests.
+### Earlier contributing fixes (still required)
 
-### Why CLI `pyright` looked fine
+1. **Stdout pump must not await stdin drain / WS send** — stdin writer queue + outbound queue (`app/api/v1/lsp.py`).
+2. **Do not put empty `.analysis-venv` in `extraPaths` / omit `venv` keys** — `app/services/lsp_service.py`.
+3. **Gateway auto-acks** `workspace/configuration`, `workspace/workspaceFolders`, etc.
 
-`pyright` (typecheck CLI) is not the langserver message loop. Zero-error CLI analysis with top-level `extraPaths` does not prove `textDocument/completion` over stdio is healthy.
+Those alone were insufficient while `workspaceFolders` remained advertised.
 
-## Fix summary
+## Fix applied
 
-1. **Stop emitting `venv` / `venvPath`** in generated `pyrightconfig.json`. Keep per-project `.analysis-venv` for pip overlays only; expose shared + overlay packages via **top-level and executionEnvironment `extraPaths`**.
-2. **Gateway**: auto-ack server requests; stdin lock; resilient stdout pump; sanitized diagnostic logs (method, id, item count, duration — never tickets/JWT/source).
-3. **IntelliSense REST `_rpc`**: also ack server requests while waiting for results.
-4. **Frontend**: correct `workspace/configuration` reply shape; 12s completion timeout; empty suggestions on failure (ends Loading — no fakes).
+1. **Gateway** (`app/api/v1/lsp.py`): on `initialize`, set `rootUri`, strip `rootPath` / `workspaceFolders`, and **remove** `capabilities.workspace.workspaceFolders`. Do not force `configuration: true`.
+2. **Frontend** (`frontend/src/services/lspClient.js`): send minimal initialize (no workspaceFolders capability / array).
+3. **Tests** (`tests/test_lsp_websocket_completion.py`): Test B uses the same minimal initialize.
 
 ## Modified files
 
-- `app/services/lsp_service.py`
-- `app/api/v1/lsp.py`
-- `app/services/intellisense_service.py`
-- `language-server/pyrightconfig.base.json`
-- `frontend/src/services/lspClient.js`
-- `frontend/src/hooks/usePyrightIntelliSense.js`
-- `tests/test_lsp_completion_gateway.py`
-- `tests/test_lsp_analysis_config.py`
-- `reports/phase15_16_lsp_gateway_fix.md`
+- `app/api/v1/lsp.py` — strip `workspaceFolders` from initialize (fault fix)
+- `frontend/src/services/lspClient.js` — align client initialize
+- `tests/test_lsp_websocket_completion.py` — live uvicorn WS test uses minimal init
+- `app/services/lsp_service.py` — prior: no `venv` keys; skip empty overlay paths
+- `app/services/intellisense_service.py` — prior: server-request acks in REST RPC
+- `reports/phase15_16_lsp_gateway_fix.md` — this report
 
-## Integration test results (local)
+## Mandatory test results (local, real Pyright — not mocked)
 
-| Suite | Result |
-|-------|--------|
-| `tests/test_lsp_completion_gateway.py` | **3 passed** (incl. live `math.` → `sqrt`/`sin`/`cos`) |
-| `tests/test_lsp_analysis_config.py` | **passed** (top-level `extraPaths` persistence) |
-| `tests/test_platform_unified_api.py::test_intellisense_completions_stdlib_smoke` | **passed** |
-| Frontend `npm run build` | **passed** |
+```
+tests/test_lsp_websocket_completion.py::test_a_direct_pyright_math_completion PASSED
+tests/test_lsp_websocket_completion.py::test_b_fastapi_websocket_math_completion PASSED
+tests/test_lsp_completion_gateway.py::… 3 PASSED
+======================== 5 passed in 39.48s ========================
+```
 
-Direct stdio probe (minimal config): `COMPLETION_COUNT 84`, sample includes `acos`, `pi`, …  
-Direct stdio probe (old `venv` config): **NO_COMPLETION** (hang).  
-After fix (no `venv` keys + `extraPaths` + `exclude`): completion returns real labels within the test budget.
+- **Test A:** direct stdio → real `math.` suggestions (`sqrt`/`sin`/`cos`).
+- **Test B:** authenticated FastAPI WebSocket (live uvicorn) → matching completion response id + real `math.` suggestions.
 
-**Browser acceptance (post-deploy on EC2):** open Code Studio → Enhanced Python → type `import math` / `math.` and confirm WebSocket shows a **response with the same id** as the completion request and Monaco lists `sqrt` / `sin` / … Repeat for `numpy.` / `pandas.` once `/opt/analysis-runtime` is present. Do not mark resolved until that browser check passes.
+NumPy / Pandas: shared `ANALYSIS_SITE_PACKAGES` is empty on this Windows host (`shared_site_package_paths() == []`). Verify on EC2 where `/opt/analysis-runtime/.../site-packages` is present (`np.` / `pd.`).
 
 ## EC2 deployment (Judge0 stays stopped)
 
@@ -79,30 +76,36 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
 docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
   up -d backend package-worker frontend proxy
 
-# Rewrite all project pyrightconfig.json files (drops venv keys, keeps top-level extraPaths)
 docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
   exec -w /app backend python scripts/refresh_analysis_workspaces.py
 ```
 
-Verify config no longer contains `"venv"`:
+In-container A/B (optional):
 
 ```bash
 docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
-  exec backend sh -c 'grep -n "venv\|extraPaths" /app/data/lsp-workspaces/user_*/project_*/pyrightconfig.json | head -60'
+  exec -w /app backend pytest tests/test_lsp_websocket_completion.py -v --tb=short
 ```
 
-Watch gateway diagnostics (no secrets/source):
+Watch gateway:
 
 ```bash
 docker compose -f compose.yaml -f compose.staging.yaml --env-file .env.staging \
   logs -f backend | grep lsp_gateway
 ```
 
-Expect lines like `dir=client->pyright method=textDocument/completion id=2` followed by `dir=pyright->client … items=N duration_ms=…`.
+Expect `client->pyright … textDocument/completion id=N` then `pyright->client … items=… duration_ms=…` and `gateway->browser(send-ok)`.
+
+## Browser acceptance (post-deploy)
+
+- `math.` → `sqrt`, `sin`, `cos` (no timeout; response id matches)
+- `np.` / `pd.` → real NumPy / Pandas suggestions
+- Hover + signature help work
+- Enhanced Python execution still works
 
 ## Security / non-goals preserved
 
 - Auth ticket + tenant workspace isolation unchanged
 - No Judge0 / credential / DB volume changes
-- No arbitrary user filesystem paths in `extraPaths`
+- No Pyright reinstall; no timeout increase as the “fix”
 - No fake Monaco suggestions

@@ -79,17 +79,23 @@ export class PyrightLspSession {
       socket.onmessage = (event) => this._onMessage(event.data)
     })
 
-    // Wait for session bootstrap from gateway
+    // Wait for session bootstrap from gateway — prefer server-provided documentUri
+    // so completion URIs match gateway rewrites exactly.
     await new Promise((resolve) => {
       this.on('$/btccode/session', (params) => {
         this.sessionId = params.session_id
         this.rootUri = params.rootUri
-        this.documentUri = `${params.rootUri.replace(/\/$/, '')}/main.py`
+        this.documentUri =
+          params.documentUri ||
+          `${String(params.rootUri || '').replace(/\/$/, '')}/main.py`
         resolve()
       })
     })
 
     this.setStatus('indexing packages')
+    // Keep initialize aligned with the working pyright --stdio diagnostic.
+    // Do not advertise workspaceFolders — that capability stalls completion
+    // after didOpen through the FastAPI gateway (see lsp.py + phase15_16 report).
     const init = await this.request('initialize', {
       processId: null,
       clientInfo: { name: 'btcCode Studio', version: '1.0.0' },
@@ -117,9 +123,7 @@ export class PyrightLspSession {
           rename: {},
           codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix'] } } },
         },
-        workspace: { workspaceFolders: true },
       },
-      workspaceFolders: [{ uri: this.rootUri, name: `project-${projectId}` }],
       initializationOptions: {},
     })
 

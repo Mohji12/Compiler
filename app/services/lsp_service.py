@@ -167,8 +167,41 @@ def shared_site_package_paths() -> list[str]:
     return paths
 
 
+def _overlay_site_packages_has_user_libs(site_packages: Path) -> bool:
+    """True when the overlay venv has more than a bare pip/setuptools bootstrap."""
+    if not site_packages.is_dir():
+        return False
+    skip = {
+        "pip",
+        "pip-_vendor",
+        "setuptools",
+        "pkg_resources",
+        "wheel",
+        "distutils",
+        "_distutils_hack",
+        "__pycache__",
+    }
+    for entry in site_packages.iterdir():
+        name = entry.name
+        if name.endswith(".dist-info") or name.endswith(".egg-info"):
+            proj = name.rsplit("-", 1)[0].lower().replace("_", "-")
+            if proj in {"pip", "setuptools", "wheel"}:
+                continue
+            return True
+        if entry.is_dir() and name.lower().replace("_", "-") not in skip and not name.startswith("~"):
+            return True
+        if entry.suffix == ".py" and name not in {"sitecustomize.py", "usercustomize.py"}:
+            return True
+    return False
+
+
 def project_overlay_site_package_paths(workspace: Path) -> list[str]:
-    """Per-project analysis-venv site-packages (overlay for non-baked locked deps)."""
+    """Per-project analysis-venv site-packages (only when real overlay packages exist).
+
+    Empty/bootstrap venvs must NOT be added to Pyright extraPaths — doing so has
+    been observed to stall textDocument/completion after didOpen while initialize
+    still succeeds.
+    """
     roots = [
         workspace / ".analysis-venv" / "Lib" / "site-packages",
         workspace / ".analysis-venv" / "lib" / "site-packages",
@@ -178,7 +211,7 @@ def project_overlay_site_package_paths(workspace: Path) -> list[str]:
         roots.extend(sorted(venv_lib.glob("python*/site-packages")))
     out: list[str] = []
     for path in roots:
-        if path.is_dir():
+        if path.is_dir() and _overlay_site_packages_has_user_libs(path):
             resolved = str(path.resolve())
             if resolved not in out:
                 out.append(resolved)
@@ -337,12 +370,12 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
     project = _get_owned_project(db, user=user, project_id=project_id)
     workspace = workspace_for(user.id, project.id)
     runtime_id = _runtime_id_for_project_version(project.python_version)
+    ensure_analysis_venv(workspace)
     ensure_workspace_config(
         workspace,
         python_version=project.python_version or ENHANCED_PYTHON_VERSION,
         runtime_id=runtime_id,
     )
-    ensure_analysis_venv(workspace)
     py = analysis_python(workspace)
     if py is None:
         return {
@@ -410,6 +443,13 @@ def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dic
         dep.status = "locked"
         db.add(dep)
 
+    # Rewrite config after pip so real overlay site-packages enter extraPaths.
+    ensure_workspace_config(
+        workspace,
+        python_version=project.python_version or ENHANCED_PYTHON_VERSION,
+        runtime_id=runtime_id,
+    )
+
     analysis_packages = covered_shared + installed
     base = dict(project.lockfile_json or {})
     packages = dict(base.get("packages") or {})
@@ -454,7 +494,8 @@ def issue_ticket(db: Session, *, user: User, project_id: int) -> dict[str, Any]:
         python_version=project.python_version or ENHANCED_PYTHON_VERSION,
         runtime_id=runtime_id,
     )
-    ensure_analysis_venv(workspace)
+    # Do not create .analysis-venv here — empty overlay site-packages in extraPaths
+    # stall Pyright completion. Venv is created only during package refresh/pip install.
     sync_project_source(workspace, project.source_code)
 
     token = secrets.token_urlsafe(32)
@@ -543,7 +584,7 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         python_version=python_version,
         runtime_id=runtime_id,
     )
-    ensure_analysis_venv(workspace)
+    # Intentionally skip ensure_analysis_venv — see issue_ticket note.
 
     cmd = _pyright_cmd()
     if not _pyright_available():
@@ -564,17 +605,30 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=str(workspace),
+        limit=1024 * 1024,
     )
     # Fail fast if the process exits before we can speak LSP (broken binary/path).
-    await asyncio.sleep(0.15)
+    # Drain stderr concurrently so a noisy startup cannot fill the pipe.
+    async def _drain_stderr_briefly() -> bytes:
+        if not process.stderr:
+            return b""
+        chunks: list[bytes] = []
+        try:
+            while True:
+                line = await asyncio.wait_for(process.stderr.readline(), timeout=0.05)
+                if not line:
+                    break
+                chunks.append(line)
+                if sum(len(c) for c in chunks) > 8000:
+                    break
+        except asyncio.TimeoutError:
+            pass
+        return b"".join(chunks)
+
+    await asyncio.sleep(0.05)
+    startup_err = await _drain_stderr_briefly()
     if process.returncode is not None:
-        err = b""
-        if process.stderr:
-            try:
-                err = await asyncio.wait_for(process.stderr.read(), timeout=1.0)
-            except Exception:  # noqa: BLE001
-                err = b""
-        detail = (err or b"").decode("utf-8", errors="replace")[-1500:]
+        detail = startup_err.decode("utf-8", errors="replace")[-1500:]
         logger.error(
             "Pyright exited immediately code=%s stderr=%s",
             process.returncode,
@@ -586,6 +640,11 @@ async def start_session(*, user_id: int, project_id: int) -> LspSession:
                 f"Pyright language server failed to start "
                 f"(exit {process.returncode}): {detail or 'no stderr'}"
             ),
+        )
+    if startup_err:
+        logger.info(
+            "pyright_stderr startup session_pending msg=%s",
+            startup_err.decode("utf-8", errors="replace")[:240],
         )
 
     session_id = secrets.token_urlsafe(24)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
@@ -16,6 +16,9 @@ from app.schemas.lsp import LspRefreshResponse, LspStatusResponse, LspTicketRequ
 from app.services import lsp_service
 
 router = APIRouter(prefix="/lsp", tags=["lsp"])
+
+# Cap buffered notifications so a slow browser cannot stall the stdout pump.
+_OUTBOUND_QUEUE_MAX = 256
 
 
 @router.get("/status", response_model=LspStatusResponse)
@@ -42,11 +45,7 @@ def _gateway_handle_server_request(
     root_uri: str,
     project_id: int,
 ) -> Any:
-    """Answer Pyright server→client requests in the gateway so the LS never blocks.
-
-    Browser is not required to round-trip these; returning the wrong shape (e.g.
-    bare null for workspace/configuration) can stall completion indefinitely.
-    """
+    """Answer Pyright server→client requests in the gateway so the LS never blocks."""
     if method == "workspace/configuration":
         items = (params or {}).get("items") or []
         return [None] * len(items)
@@ -85,7 +84,11 @@ def _diag(direction: str, message: dict[str, Any], **extra: Any) -> None:
 async def bridge_lsp_websocket(websocket: WebSocket) -> None:
     """
     Bridge browser LSP JSON messages to a local pyright-langserver --stdio process.
-    Authenticate with a short-lived ticket (query param once).
+
+    Deadlock-avoidance rules (confirmed against EC2 + local A/B tests):
+    1. Stdout reader must NEVER await stdin drain (use stdin writer queue).
+    2. Stdout reader must NEVER block forever on websocket send (use outbound queue;
+       drop notifications when the browser is slow — always deliver id-bearing replies).
     """
     await websocket.accept()
     ticket = websocket.query_params.get("ticket")
@@ -96,7 +99,7 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
     try:
         claim = lsp_service.consume_ticket(ticket)
     except Exception as exc:
-        logger.warning("LSP ticket rejected: %s", exc)
+        logger.warning("LSP ticket rejected: %s", type(exc).__name__)
         await websocket.send_json(
             {"jsonrpc": "2.0", "error": {"code": -32000, "message": "Unauthorized"}}
         )
@@ -117,15 +120,71 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
 
     assert session.process.stdin and session.process.stdout
     reader = lsp_service.LspFrameReader(session.process.stdout)
-    stdin_lock = asyncio.Lock()
     root_uri = session.workspace.as_uri()
+    document_uri = (session.workspace / "main.py").as_uri()
     pending_started: dict[Any, float] = {}
+    stdin_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue()
+    outbound_queue: asyncio.Queue[Optional[dict[str, Any]]] = asyncio.Queue(
+        maxsize=_OUTBOUND_QUEUE_MAX
+    )
+    writer_alive = True
 
-    async def write_to_pyright(payload: dict[str, Any]) -> None:
-        frame = lsp_service.encode_lsp_message(payload)
-        async with stdin_lock:
-            session.process.stdin.write(frame)
-            await session.process.stdin.drain()
+    async def enqueue_to_pyright(payload: dict[str, Any], *, direction: str) -> None:
+        _diag(direction, payload, queued="1")
+        await stdin_queue.put(payload)
+
+    async def stdin_writer() -> None:
+        nonlocal writer_alive
+        try:
+            while True:
+                payload = await stdin_queue.get()
+                if payload is None:
+                    return
+                frame = lsp_service.encode_lsp_message(payload)
+                try:
+                    session.process.stdin.write(frame)
+                    await session.process.stdin.drain()
+                    _diag(
+                        "gateway->pyright(write-ok)",
+                        payload,
+                        bytes=len(frame),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "lsp_gateway stdin write failed method=%s id=%s err=%s",
+                        payload.get("method") or "-",
+                        payload.get("id") if payload.get("id") is not None else "-",
+                        type(exc).__name__,
+                    )
+                    return
+                finally:
+                    stdin_queue.task_done()
+        finally:
+            writer_alive = False
+
+    async def ws_sender() -> None:
+        """Sole websocket sender — keeps the stdout pump off the WS backpressure path."""
+        try:
+            while True:
+                message = await outbound_queue.get()
+                if message is None:
+                    return
+                if websocket.client_state != WebSocketState.CONNECTED:
+                    return
+                try:
+                    await websocket.send_text(json.dumps(message, ensure_ascii=False))
+                    if message.get("id") is not None:
+                        _diag("gateway->browser(send-ok)", message, ws="1")
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "lsp_gateway ws send failed: %s",
+                        type(exc).__name__,
+                    )
+                    return
+                finally:
+                    outbound_queue.task_done()
+        except Exception as exc:
+            logger.warning("lsp_gateway ws sender ended: %s", type(exc).__name__)
 
     async def pump_pyright_to_client() -> None:
         try:
@@ -133,12 +192,16 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 try:
                     message = await reader.read_message()
                 except Exception as exc:  # noqa: BLE001 — keep pump alive
-                    logger.warning("lsp_gateway stdout parse error: %s", type(exc).__name__)
+                    logger.warning(
+                        "lsp_gateway stdout parse error: %s",
+                        type(exc).__name__,
+                    )
                     continue
                 if message is None:
-                    logger.info("lsp_gateway pyright stdout closed session=%s", session.session_id)
-                    break
-                if websocket.client_state != WebSocketState.CONNECTED:
+                    logger.info(
+                        "lsp_gateway pyright stdout closed session=%s",
+                        session.session_id,
+                    )
                     break
 
                 method = message.get("method")
@@ -150,8 +213,6 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                     and "error" not in message
                 )
 
-                # Answer server requests in-process so Pyright cannot stall waiting
-                # on the browser. Do not forward these to the client (avoids double replies).
                 if is_server_request:
                     result = _gateway_handle_server_request(
                         method,
@@ -161,36 +222,39 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                     )
                     response = {"jsonrpc": "2.0", "id": msg_id, "result": result}
                     _diag("pyright->gateway(server-req)", message, handled="1")
-                    try:
-                        await write_to_pyright(response)
-                        _diag("gateway->pyright(server-ack)", response)
-                    except Exception as exc:  # noqa: BLE001
-                        logger.warning(
-                            "lsp_gateway failed server-req ack method=%s: %s",
-                            method,
-                            type(exc).__name__,
-                        )
+                    await enqueue_to_pyright(
+                        response, direction="gateway->pyright(server-ack)"
+                    )
                     continue
 
-                # Client request responses / notifications
-                if msg_id is not None and ("result" in message or "error" in message):
+                is_client_reply = msg_id is not None and (
+                    "result" in message or "error" in message
+                )
+                if is_client_reply:
                     started = pending_started.pop(msg_id, None)
                     duration_ms = (
-                        int((time.monotonic() - started) * 1000) if started is not None else None
+                        int((time.monotonic() - started) * 1000)
+                        if started is not None
+                        else None
                     )
                     _diag(
                         "pyright->client",
                         message,
                         duration_ms=duration_ms if duration_ms is not None else "-",
                     )
+                    # Must deliver completion/hover/etc. — await queue put (may wait briefly).
+                    await outbound_queue.put(message)
                 else:
                     _diag("pyright->client", message)
+                    try:
+                        outbound_queue.put_nowait(message)
+                    except asyncio.QueueFull:
+                        _diag(
+                            "gateway->browser(drop-notify)",
+                            message,
+                            reason="outbound_full",
+                        )
 
-                try:
-                    await websocket.send_text(json.dumps(message, ensure_ascii=False))
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("lsp_gateway ws send failed: %s", type(exc).__name__)
-                    break
                 session.last_active = time.monotonic()
         except Exception as exc:
             logger.warning("lsp_gateway stdout pump ended: %s", type(exc).__name__)
@@ -203,12 +267,17 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 if not line:
                     break
                 text = line.decode("utf-8", errors="ignore").rstrip()
-                # Never forward raw analysis of user code; keep short operational crumbs.
                 if text:
-                    logger.info("pyright_stderr session=%s msg=%s", session.session_id, text[:240])
+                    logger.info(
+                        "pyright_stderr session=%s msg=%s",
+                        session.session_id,
+                        text[:240],
+                    )
         except Exception:
             pass
 
+    writer_task = asyncio.create_task(stdin_writer())
+    sender_task = asyncio.create_task(ws_sender())
     out_task = asyncio.create_task(pump_pyright_to_client())
     err_task = asyncio.create_task(pump_stderr())
 
@@ -221,6 +290,7 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 "project_id": session.project_id,
                 "workspace": str(session.workspace),
                 "rootUri": root_uri,
+                "documentUri": document_uri,
             },
         }
     )
@@ -234,31 +304,32 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
                 logger.warning("lsp_gateway invalid json from client")
                 continue
 
+            if not writer_alive:
+                logger.warning("lsp_gateway stdin writer dead; dropping client message")
+                break
+
             method = payload.get("method")
             msg_id = payload.get("id")
 
-            # Client responses to (legacy) server requests — just forward.
             if method is None and msg_id is not None:
-                _diag("client->pyright(ack)", payload)
-                await write_to_pyright(payload)
+                await enqueue_to_pyright(payload, direction="client->pyright(ack)")
                 session.last_active = time.monotonic()
                 continue
 
             if method == "initialize":
                 params = payload.setdefault("params", {})
+                # Match the working standalone diagnostic (rootUri + textDocument caps).
+                # Advertising workspaceFolders stalls Pyright after didOpen on this
+                # bridge (initialize succeeds; no further stdout / completion timeout).
+                # Confirmed by scripts/_probe_init_bisect.py: folders=TIMEOUT, config=OK.
                 params["rootUri"] = root_uri
-                params["rootPath"] = str(session.workspace)
-                params["workspaceFolders"] = [
-                    {
-                        "uri": root_uri,
-                        "name": f"project-{session.project_id}",
-                    }
-                ]
-                # Ensure configuration capability so we own the replies in-gateway.
+                params.pop("rootPath", None)
+                params.pop("workspaceFolders", None)
                 caps = params.setdefault("capabilities", {})
                 workspace_caps = caps.setdefault("workspace", {})
-                workspace_caps.setdefault("configuration", True)
-                workspace_caps.setdefault("workspaceFolders", True)
+                workspace_caps.pop("workspaceFolders", None)
+                # Do not force configuration:True — leave whatever the client sent.
+                # Gateway still answers workspace/configuration if Pyright asks.
 
             if method == "textDocument/didChange":
                 changes = payload.get("params", {}).get("contentChanges") or []
@@ -278,21 +349,25 @@ async def bridge_lsp_websocket(websocket: WebSocket) -> None:
 
             params = payload.get("params")
             if isinstance(params, dict) and isinstance(params.get("textDocument"), dict):
-                params["textDocument"]["uri"] = (session.workspace / "main.py").as_uri()
+                params["textDocument"]["uri"] = document_uri
 
             if msg_id is not None and method:
                 pending_started[msg_id] = time.monotonic()
 
-            _diag("client->pyright", payload)
-            await write_to_pyright(payload)
+            await enqueue_to_pyright(payload, direction="client->pyright")
             session.last_active = time.monotonic()
     except WebSocketDisconnect:
         pass
     except Exception as exc:
         logger.warning("LSP websocket error: %s", type(exc).__name__)
     finally:
-        out_task.cancel()
-        err_task.cancel()
+        await stdin_queue.put(None)
+        await outbound_queue.put(None)
+        for task in (writer_task, sender_task, out_task, err_task):
+            task.cancel()
+        await asyncio.gather(
+            writer_task, sender_task, out_task, err_task, return_exceptions=True
+        )
         await lsp_service.stop_session(session.session_id)
         if websocket.client_state == WebSocketState.CONNECTED:
             await websocket.close()

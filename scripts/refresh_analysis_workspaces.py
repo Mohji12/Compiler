@@ -47,12 +47,14 @@ def main() -> int:
                 continue
             workspace = lsp_service.workspace_for(user.id, project.id)
             runtime_id = lsp_service._runtime_id_for_project_version(project.python_version)
+            # Rewrite config only; create analysis venv when packages need overlay install.
+            if project.dependencies:
+                lsp_service.ensure_analysis_venv(workspace)
             lsp_service.ensure_workspace_config(
                 workspace,
                 python_version=project.python_version or ENHANCED_PYTHON_VERSION,
                 runtime_id=runtime_id,
             )
-            lsp_service.ensure_analysis_venv(workspace)
             rewritten += 1
             lock = dict(project.lockfile_json or {})
             if project.dependencies:
