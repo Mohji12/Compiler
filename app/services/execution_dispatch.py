@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.logger import logger
 from app.runtime.approved_python_packages import (
-    RUNTIME_PROFILES,
     RUNTIME_PYTHON_ENHANCED,
     RUNTIME_PYTHON_STANDARD,
     normalize_runtime_id,
 )
+from app.runtime.registry import all_runtime_specs
 from app.runtime.language_catalog import PYTHON_LANGUAGE_IDS, fallback_languages
 from app.schemas.judge0 import Judge0Language
 from app.services.enhanced_python_service import (
@@ -148,7 +148,9 @@ async def list_runtime_profiles(db: Session) -> dict[str, Any]:
     service_message = " ".join(service_bits) if service_bits else None
 
     items = []
-    for key, meta in RUNTIME_PROFILES.items():
+    for spec in all_runtime_specs():
+        key = spec.id
+        meta = spec.to_api_profile()
         if key == RUNTIME_PYTHON_STANDARD:
             available = judge0_ok
             reason = None if available else "Judge0 service unavailable"
@@ -171,11 +173,7 @@ async def list_runtime_profiles(db: Session) -> dict[str, Any]:
                 **meta,
                 "available": available,
                 "unavailable_reason": reason,
-                "packages": (
-                    dict(package_service.enhanced_preinstalled_packages())
-                    if key == RUNTIME_PYTHON_ENHANCED
-                    else {}
-                ),
+                "packages": dict(spec.packages),
             }
         )
 

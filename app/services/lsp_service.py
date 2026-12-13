@@ -22,9 +22,12 @@ from app.logger import logger
 from app.runtime.approved_python_packages import (
     APPROVED_EXECUTION_PACKAGES,
     ENHANCED_PYTHON_VERSION,
-    RUNTIME_PROFILES,
-    RUNTIME_PYTHON_ENHANCED,
-    RUNTIME_PYTHON_STANDARD,
+)
+from app.runtime.registry import (
+    ANALYSIS_RUNTIME_ROOT,
+    ANALYSIS_SITE_PACKAGES,
+    get_runtime,
+    runtime_for_python_version,
 )
 from app.services.package_service import _get_owned_project
 
@@ -34,11 +37,8 @@ DATA_ROOT = ROOT / "data" / "lsp-workspaces"
 TICKET_TTL_SECONDS = 120
 MAX_SESSIONS_PER_USER = 3
 MAX_DOCUMENT_BYTES = 512_000
-STANDARD_PYTHON_VERSION = RUNTIME_PROFILES[RUNTIME_PYTHON_STANDARD]["python_version"]
-DEFAULT_SHARED_SITE_PACKAGES = Path(
-    "/opt/analysis-runtime/lib/python3.11/site-packages"
-)
-ANALYSIS_RUNTIME_ROOT = Path("/opt/analysis-runtime")
+STANDARD_PYTHON_VERSION = runtime_for_python_version("3.8.1").python_version
+DEFAULT_SHARED_SITE_PACKAGES = ANALYSIS_SITE_PACKAGES
 
 
 @dataclass
@@ -114,9 +114,10 @@ def resolve_analysis_python_version(
 ) -> str:
     """Pick analysis Python version from runtime selection or project field."""
     if runtime_id:
-        profile = RUNTIME_PROFILES.get(runtime_id)
-        if profile and profile.get("python_version"):
-            return str(profile["python_version"])
+        try:
+            return get_runtime(runtime_id).python_version
+        except KeyError:
+            pass
     if python_version:
         return python_version.strip()
     return ENHANCED_PYTHON_VERSION
@@ -321,10 +322,10 @@ def ensure_workspace_config(
     """
     full_version = resolve_analysis_python_version(python_version, runtime_id=runtime_id)
     py_mm = major_minor_python_version(full_version)
-    resolved_runtime = runtime_id or (
-        RUNTIME_PYTHON_ENHANCED
-        if py_mm.startswith("3.11")
-        else RUNTIME_PYTHON_STANDARD
+    resolved_runtime = (
+        get_runtime(runtime_id).id
+        if runtime_id
+        else runtime_for_python_version(full_version).id
     )
     shared = shared_site_package_paths()
     overlay = project_overlay_site_package_paths(workspace)
@@ -432,12 +433,7 @@ def sync_project_source(workspace: Path, source_code: str | None) -> None:
 
 
 def _runtime_id_for_project_version(python_version: str | None) -> str:
-    mm = major_minor_python_version(python_version)
-    if mm.startswith("3.11"):
-        return RUNTIME_PYTHON_ENHANCED
-    if mm.startswith("3.8"):
-        return RUNTIME_PYTHON_STANDARD
-    return RUNTIME_PYTHON_ENHANCED
+    return runtime_for_python_version(python_version).id
 
 
 def refresh_project_packages(db: Session, *, user: User, project_id: int) -> dict[str, Any]:

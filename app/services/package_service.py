@@ -25,8 +25,12 @@ from app.db.models import (
     User,
 )
 from app.runtime.approved_python_packages import (
-    APPROVED_EXECUTION_PACKAGES,
     ENHANCED_PYTHON_VERSION,
+)
+from app.runtime.registry import (
+    RUNTIME_PYTHON_ENHANCED,
+    RUNTIME_PYTHON_STANDARD,
+    get_runtime,
 )
 from app.services.audit_service import write_audit
 
@@ -44,37 +48,37 @@ def _slugify(value: str) -> str:
 
 
 def enhanced_preinstalled_packages() -> dict[str, str]:
-    return dict(APPROVED_EXECUTION_PACKAGES)
+    return dict(get_runtime(RUNTIME_PYTHON_ENHANCED).packages)
 
 
 def ensure_default_runtimes(db: Session) -> None:
     """Idempotently ensure standard + enhanced runtime rows exist and stay synced."""
     from app.config import settings as _settings
 
+    standard_spec = get_runtime(RUNTIME_PYTHON_STANDARD)
     standard = db.scalar(
-        select(RuntimeEnvironment).where(
-            RuntimeEnvironment.slug == "judge0-python-3.8.1-standard"
-        )
+        select(RuntimeEnvironment).where(RuntimeEnvironment.slug == standard_spec.db_slug)
     )
     if standard is None:
         db.add(
             RuntimeEnvironment(
-                name="Judge0 Python 3.8.1 (standard)",
-                slug="judge0-python-3.8.1-standard",
+                name=standard_spec.name,
+                slug=standard_spec.db_slug,
                 profile=RuntimeProfile.standard.value,
-                python_version="3.8.1",
-                judge0_language_id=71,
+                python_version=standard_spec.python_version,
+                judge0_language_id=standard_spec.execution.language_id,
                 execution_enabled=True,
-                description="Default Judge0 language 71. No third-party packages.",
-                preinstalled_packages={},
+                description=standard_spec.description,
+                preinstalled_packages=dict(standard_spec.packages),
                 notes="Verified: numpy/pandas/requests/matplotlib are NOT present in Judge0.",
             )
         )
 
+    enhanced_spec = get_runtime(RUNTIME_PYTHON_ENHANCED)
     enhanced = db.scalar(
-        select(RuntimeEnvironment).where(RuntimeEnvironment.slug == "python-with-libs")
+        select(RuntimeEnvironment).where(RuntimeEnvironment.slug == enhanced_spec.db_slug)
     )
-    packages = enhanced_preinstalled_packages()
+    packages = dict(enhanced_spec.packages)
     enabled = bool(_settings.enhanced_python_enabled)
     notes = (
         "Trusted-local Enhanced executor with baked wheels. "
@@ -85,25 +89,25 @@ def ensure_default_runtimes(db: Session) -> None:
     if enhanced is None:
         db.add(
             RuntimeEnvironment(
-                name="Python Enhanced (approved libraries)",
-                slug="python-with-libs",
+                name=enhanced_spec.name,
+                slug=enhanced_spec.db_slug,
                 profile=RuntimeProfile.python_with_libs.value,
-                python_version=ENHANCED_PYTHON_VERSION,
-                judge0_language_id=None,
+                python_version=enhanced_spec.python_version,
+                judge0_language_id=enhanced_spec.execution.language_id,
                 execution_enabled=enabled,
-                description="Isolated executor with fixed approved package set.",
+                description=enhanced_spec.description,
                 preinstalled_packages=packages,
                 notes=notes,
             )
         )
     else:
-        enhanced.name = "Python Enhanced (approved libraries)"
-        enhanced.python_version = ENHANCED_PYTHON_VERSION
-        enhanced.judge0_language_id = None
+        enhanced.name = enhanced_spec.name
+        enhanced.python_version = enhanced_spec.python_version
+        enhanced.judge0_language_id = enhanced_spec.execution.language_id
         enhanced.execution_enabled = enabled
         enhanced.preinstalled_packages = packages
         enhanced.notes = notes
-        enhanced.description = "Isolated executor with fixed approved package set."
+        enhanced.description = enhanced_spec.description
         db.add(enhanced)
     db.commit()
 

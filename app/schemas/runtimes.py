@@ -20,6 +20,12 @@ class RuntimeProfileItem(BaseModel):
     memory_limit_kb: Optional[int] = None
     max_processes: Optional[int] = None
     max_output_bytes: Optional[int] = None
+    db_slug: Optional[str] = None
+    analysis_python: Optional[str] = None
+    analysis_site_packages: Optional[str] = None
+    analysis_extra_paths: List[str] = Field(default_factory=list)
+    execution_python: Optional[str] = None
+    execution_kind: Optional[str] = None
 
     model_config = {"extra": "allow"}
 
