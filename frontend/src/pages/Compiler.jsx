@@ -75,6 +75,7 @@ export default function Compiler({ embedded = false }) {
   const [diagnostics, setDiagnostics] = useState([])
   const [runtimeId, setRuntimeId] = useState('python-standard')
   const [runtimes, setRuntimes] = useState([])
+  const [serviceMessage, setServiceMessage] = useState('')
   const showProblems = true
 
   const shellRef = useRef(null)
@@ -119,51 +120,84 @@ export default function Compiler({ embedded = false }) {
     saveCode(languageId, code)
   }, [languageId, code])
 
+  const applyRuntimeSelection = useCallback((runtimePayload, preferredLangIsPython) => {
+    if (!runtimePayload?.items?.length) return
+    setRuntimes(runtimePayload.items)
+    if (runtimePayload.service_message) {
+      setServiceMessage(runtimePayload.service_message)
+    }
+    const standard = runtimePayload.items.find((r) => r.id === 'python-standard')
+    const enhanced = runtimePayload.items.find((r) => r.id === 'python-enhanced')
+    const defaultId = runtimePayload.default_runtime_id
+    if (preferredLangIsPython) {
+      if (enhanced?.available && (!standard?.available || defaultId === 'python-enhanced')) {
+        setRuntimeId('python-enhanced')
+      } else if (standard?.available) {
+        setRuntimeId('python-standard')
+      } else if (enhanced?.available) {
+        setRuntimeId('python-enhanced')
+      }
+    }
+  }, [])
+
   const bootstrap = useCallback(async () => {
     setConnection('checking')
     setLoadError('')
+    setServiceMessage('')
     try {
-      await getHealth()
+      const health = await getHealth()
       setConnection('online')
+      if (health?.judge0_status && health.judge0_status !== 'healthy') {
+        setServiceMessage(
+          'Judge0 (multi-language / Python Standard) is unavailable. Python Enhanced may still work.',
+        )
+      }
     } catch {
       setConnection('offline')
     }
 
-    try {
-      const [langs, runtimePayload] = await Promise.all([
-        getLanguages(),
-        getRuntimes().catch(() => null),
-      ])
-      const sorted = [...langs].sort((a, b) => a.name.localeCompare(b.name))
+    const [langsResult, runtimeResult] = await Promise.allSettled([
+      getLanguages(),
+      getRuntimes(),
+    ])
+
+    let sorted = []
+    if (langsResult.status === 'fulfilled' && Array.isArray(langsResult.value)) {
+      sorted = [...langsResult.value].sort((a, b) => a.name.localeCompare(b.name))
       setLanguages(sorted)
-      if (runtimePayload?.items) {
-        setRuntimes(runtimePayload.items)
-        const enhanced = runtimePayload.items.find(
-          (r) => r.id === 'python-enhanced' && r.available,
-        )
-        if (enhanced && runtimeId === 'python-enhanced') {
-          setRuntimeId('python-enhanced')
-        }
-      }
-
-      const preferred =
-        sorted.find((lang) => lang.id === languageId) ||
-        sorted.find((lang) => /python/i.test(lang.name)) ||
-        sorted[0]
-
-      if (preferred) {
-        const stored = loadCode(preferred.id)
-        setLanguageId(preferred.id)
-        setCode(stored ?? getStarterTemplate(preferred.name))
-      }
-    } catch (error) {
+    } else {
       setLoadError(
-        error?.message ||
+        langsResult.reason?.message ||
           'Failed to load languages from the backend. Start the FastAPI server and refresh.',
       )
+    }
+
+    const runtimePayload =
+      runtimeResult.status === 'fulfilled' ? runtimeResult.value : null
+    if (runtimePayload?.service_message) {
+      setServiceMessage(runtimePayload.service_message)
+    }
+
+    const preferred =
+      sorted.find((lang) => lang.id === languageId && lang.available !== false) ||
+      sorted.find((lang) => /python/i.test(lang.name) && lang.available !== false) ||
+      sorted.find((lang) => lang.available !== false) ||
+      sorted.find((lang) => /python/i.test(lang.name)) ||
+      sorted[0]
+
+    if (preferred) {
+      const stored = loadCode(preferred.id)
+      setLanguageId(preferred.id)
+      setCode(stored ?? getStarterTemplate(preferred.name))
+      applyRuntimeSelection(runtimePayload, /python/i.test(preferred.name || ''))
+    } else if (runtimePayload) {
+      applyRuntimeSelection(runtimePayload, true)
+    }
+
+    if (langsResult.status === 'rejected' && runtimeResult.status === 'rejected') {
       setConnection('offline')
     }
-  }, [languageId])
+  }, [languageId, applyRuntimeSelection])
 
   useEffect(() => {
     bootstrap()
@@ -219,10 +253,44 @@ export default function Compiler({ embedded = false }) {
     setCode(stored ?? getStarterTemplate(lang.name))
     setResult(null)
     setErrorMessage('')
+    if (/python/i.test(lang.name || '')) {
+      const standard = runtimes.find((r) => r.id === 'python-standard')
+      const enhanced = runtimes.find((r) => r.id === 'python-enhanced')
+      if (enhanced?.available && !standard?.available) {
+        setRuntimeId('python-enhanced')
+      } else if (standard?.available && runtimeId === 'python-enhanced' && !enhanced?.available) {
+        setRuntimeId('python-standard')
+      }
+    }
   }
+
+  const languageExecutable = useMemo(() => {
+    if (!selectedLanguage) return false
+    if (selectedLanguage.available === false) {
+      const isPython = /python/i.test(selectedLanguage.name || '')
+      const enhancedOk = runtimes.some(
+        (r) => r.id === 'python-enhanced' && r.available,
+      )
+      return isPython && enhancedOk && runtimeId === 'python-enhanced'
+    }
+    if (/python/i.test(selectedLanguage.name || '')) {
+      const rt = runtimes.find((r) => r.id === runtimeId)
+      if (rt && rt.available === false) return false
+    }
+    return true
+  }, [selectedLanguage, runtimes, runtimeId])
 
   const handleRun = useCallback(async () => {
     if (!selectedLanguage || isRunning) return
+
+    if (!languageExecutable) {
+      setErrorMessage(
+        selectedLanguage.unavailable_reason ||
+          serviceMessage ||
+          'Selected language/runtime is currently unavailable.',
+      )
+      return
+    }
 
     const usesInput = /\binput\s*\(/.test(code)
     if (usesInput && !stdin.trim()) {
@@ -256,7 +324,16 @@ export default function Compiler({ embedded = false }) {
     } finally {
       setIsRunning(false)
     }
-  }, [selectedLanguage, isRunning, code, stdin, runtimeId, projectId])
+  }, [
+    selectedLanguage,
+    isRunning,
+    code,
+    stdin,
+    runtimeId,
+    projectId,
+    languageExecutable,
+    serviceMessage,
+  ])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -406,6 +483,11 @@ export default function Compiler({ embedded = false }) {
           {loadError}
         </div>
       )}
+      {!loadError && serviceMessage && (
+        <div className="shrink-0 border-b border-[color-mix(in_srgb,var(--color-warning)_35%,var(--color-line))] bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-panel))] px-3 py-2 text-sm text-[var(--color-warning)]">
+          {serviceMessage}
+        </div>
+      )}
 
       <div ref={shellRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
@@ -431,7 +513,7 @@ export default function Compiler({ embedded = false }) {
             isRunning={isRunning}
             fontSize={fontSize}
             onFontSizeChange={setFontSize}
-            canRun={Boolean(selectedLanguage)}
+            canRun={Boolean(selectedLanguage) && languageExecutable}
           />
 
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
@@ -517,6 +599,11 @@ export default function Compiler({ embedded = false }) {
         monacoLanguage={monacoLanguage}
         connection={connection}
         lspStatus={/python/i.test(selectedLanguage?.name || '') ? lspStatus : null}
+        runtimeLabel={
+          /python/i.test(selectedLanguage?.name || '')
+            ? runtimes.find((r) => r.id === runtimeId)?.name || runtimeId
+            : null
+        }
       />
 
       <PackageManagerDrawer

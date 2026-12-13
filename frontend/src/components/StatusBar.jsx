@@ -3,6 +3,7 @@ export default function StatusBar({
   monacoLanguage,
   connection,
   lspStatus,
+  runtimeLabel = null,
   shortcutHint = 'Ctrl+Enter to run',
 }) {
   const lspLabel = {
@@ -19,6 +20,9 @@ export default function StatusBar({
     <footer className="panel-surface flex h-8 shrink-0 items-center justify-between gap-3 border-t px-3 text-[11px] text-[var(--color-ink-muted)]">
       <div className="flex min-w-0 items-center gap-3">
         <span className="truncate">{languageName || 'No language'}</span>
+        {runtimeLabel && (
+          <span className="hidden truncate sm:inline">Runtime: {runtimeLabel}</span>
+        )}
         <span className="hidden sm:inline">Monaco: {monacoLanguage}</span>
         {lspLabel && (
           <span

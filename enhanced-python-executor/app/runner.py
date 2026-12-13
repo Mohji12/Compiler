@@ -19,11 +19,12 @@ import resource
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 RUNTIME_PYTHON = Path(os.environ.get("RUNTIME_PYTHON", "/opt/runtime/bin/python"))
 WORK_ROOT = Path(os.environ.get("WORK_ROOT", "/tmp/workspaces"))
@@ -51,6 +52,21 @@ def _truncate(data: bytes, limit: int) -> tuple[str, bool]:
     if truncated:
         text += "\n...[output truncated]..."
     return text, truncated
+
+
+def _child_maxrss_kb() -> Optional[int]:
+    """Peak RSS of completed child processes, normalized to kilobytes."""
+    try:
+        usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+        value = int(usage.ru_maxrss or 0)
+        if value <= 0:
+            return None
+        # Linux reports KB; macOS reports bytes.
+        if sys.platform == "darwin":
+            return max(1, value // 1024)
+        return value
+    except Exception:
+        return None
 
 
 def _preexec() -> None:
@@ -173,7 +189,7 @@ def run_python(source_code: str, stdin: str = "") -> dict[str, Any]:
                 "error": f"Wall time limit ({WALL_TIME}s) exceeded",
                 "compile_output": None,
                 "execution_time": round(elapsed, 3),
-                "memory_kb": None,
+                "memory_kb": _child_maxrss_kb(),
                 "runtime_id": "python-enhanced",
             }
 
@@ -181,6 +197,7 @@ def run_python(source_code: str, stdin: str = "") -> dict[str, Any]:
         out, _ = _truncate(out_b or b"", MAX_OUTPUT)
         err, _ = _truncate(err_b or b"", MAX_OUTPUT)
         code = proc.returncode or 0
+        memory_kb = _child_maxrss_kb()
 
         if code == 0:
             return {
@@ -191,7 +208,7 @@ def run_python(source_code: str, stdin: str = "") -> dict[str, Any]:
                 "error": err or None,
                 "compile_output": None,
                 "execution_time": round(elapsed, 3),
-                "memory_kb": None,
+                "memory_kb": memory_kb,
                 "runtime_id": "python-enhanced",
             }
 
@@ -210,7 +227,7 @@ def run_python(source_code: str, stdin: str = "") -> dict[str, Any]:
             "error": err or f"Process exited with code {code}",
             "compile_output": None,
             "execution_time": round(elapsed, 3),
-            "memory_kb": None,
+            "memory_kb": memory_kb,
             "runtime_id": "python-enhanced",
         }
     finally:

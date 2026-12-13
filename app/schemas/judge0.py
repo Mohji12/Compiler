@@ -10,6 +10,15 @@ class Judge0Language(BaseModel):
 
     id: int = Field(..., description="Language ID")
     name: str = Field(..., description="Language name")
+    # Optional extensions (backward compatible — older clients ignore these)
+    available: bool = Field(
+        default=True,
+        description="Whether this language can be executed right now",
+    )
+    unavailable_reason: Optional[str] = Field(
+        default=None,
+        description="Human-readable reason when available is false",
+    )
 
 
 class Judge0Status(BaseModel):

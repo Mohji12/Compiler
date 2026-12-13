@@ -34,21 +34,10 @@ router = APIRouter(prefix="/developer", tags=["developer"])
 
 @router.get("/languages", response_model=List[Judge0Language])
 async def developer_languages(_: ApiKeyContext):
-    judge0 = Judge0Service()
-    try:
-        return await judge0.get_languages()
-    except ConnectionError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Failed to connect to Judge0 service",
-        )
-    except ServiceUnavailableError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Judge0 service unavailable",
-        )
-    finally:
-        await judge0.close()
+    """Same degraded catalog as studio /languages (no hard 503 when Judge0 is down)."""
+    from app.services.execution_dispatch import list_languages_for_studio
+
+    return await list_languages_for_studio()
 
 
 @router.post("/execute", response_model=DeveloperExecuteResponse)

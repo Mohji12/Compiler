@@ -15,6 +15,7 @@ from app.schemas.execute import (
 )
 from app.schemas.health import HealthResponse
 from app.schemas.judge0 import Judge0Language, Judge0Status
+from app.schemas.runtimes import RuntimeListResponse
 from app.services.judge0_service import (
     Judge0Service,
     CompilationError,
@@ -25,7 +26,11 @@ from app.services.judge0_service import (
     ServiceUnavailableError,
     TimeLimitError,
 )
-from app.services.execution_dispatch import dispatch_execute, list_runtime_profiles
+from app.services.execution_dispatch import (
+    dispatch_execute,
+    list_languages_for_studio,
+    list_runtime_profiles,
+)
 from app.services.studio_service import begin_studio_execution, finish_studio_execution
 
 router = APIRouter(prefix="/api/v1", tags=["v1"])
@@ -136,33 +141,17 @@ async def get_languages():
     """
     Retrieve supported programming languages.
 
-    Returns:
-        List of supported programming languages with IDs
+    Returns a degraded catalog (HTTP 200) when Judge0 is offline so Code Studio
+    can still select Python Enhanced. Unavailable languages have available=false.
     """
-    judge0_service = Judge0Service()
     try:
-        languages = await judge0_service.get_languages()
-        return languages
-    except ConnectionError as e:
-        logger.error(f"Connection error fetching languages: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Failed to connect to Judge0 service"
-        )
-    except ServiceUnavailableError as e:
-        logger.error(f"Judge0 service unavailable: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Judge0 service unavailable"
-        )
-    except Exception as e:
+        return await list_languages_for_studio()
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Unexpected error fetching languages: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch languages"
+            detail="Failed to fetch languages",
         )
-    finally:
-        await judge0_service.close()
 
 
 @router.get("/statuses", response_model=List[Judge0Status])
@@ -199,10 +188,10 @@ async def get_statuses():
         await judge0_service.close()
 
 
-@router.get("/runtimes")
-def list_runtimes(db: DbSession, _: CurrentUser):
-    """List Python execution profiles (Standard Judge0 vs Enhanced isolated)."""
-    return list_runtime_profiles(db)
+@router.get("/runtimes", response_model=RuntimeListResponse)
+async def list_runtimes(db: DbSession, _: CurrentUser):
+    """List Python execution profiles with live availability probes."""
+    return await list_runtime_profiles(db)
 
 
 @router.post("/execute", response_model=ExecuteResponse, status_code=status.HTTP_200_OK)

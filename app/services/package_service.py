@@ -118,6 +118,7 @@ def get_runtime_compat(db: Session) -> dict:
     return {
         "python_versions": sorted({r.python_version for r in runtimes}),
         "judge0_language_id": 71,
+        # Probe-driven availability lives on GET /runtimes; this flag means "Standard profile exists".
         "standard_execution_enabled": True,
         "enhanced_execution_enabled": enhanced_on,
         "dynamic_install_enabled": False,

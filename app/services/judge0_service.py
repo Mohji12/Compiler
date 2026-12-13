@@ -352,13 +352,18 @@ class Judge0Service:
 
     async def check_health(self) -> bool:
         """
-        Check if Judge0 service is available.
-
-        Returns:
-            True if Judge0 is available, False otherwise
+        Lightweight Judge0 reachability probe (does not fetch full languages).
         """
         try:
-            await self.get_languages()
-            return True
+            client = await self.get_client()
+            # Prefer /about; fall back to /languages if older Judge0 builds omit it.
+            for path in ("/about", "/languages"):
+                try:
+                    response = await client.get(path, timeout=5.0)
+                    if response.status_code < 500:
+                        return True
+                except Exception:
+                    continue
+            return False
         except Exception:
             return False

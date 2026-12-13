@@ -58,23 +58,36 @@ export default function LanguageSelector({
               {filtered.length === 0 && (
                 <li className="px-3 py-2 text-sm text-[var(--muted)]">No languages found</li>
               )}
-              {filtered.map((lang) => (
-                <li key={lang.id}>
-                  <button
-                    type="button"
-                    className={`block w-full px-3 py-2 text-left text-sm text-[var(--text)] transition hover:bg-[var(--panel-2)] ${
-                      lang.id === selectedId ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : ''
-                    }`}
-                    onClick={() => {
-                      onChange(lang)
-                      setOpen(false)
-                      setQuery('')
-                    }}
-                  >
-                    {lang.name}
-                  </button>
-                </li>
-              ))}
+              {filtered.map((lang) => {
+                const unavailable = lang.available === false
+                return (
+                  <li key={lang.id}>
+                    <button
+                      type="button"
+                      disabled={unavailable}
+                      title={unavailable ? lang.unavailable_reason || 'Unavailable' : lang.name}
+                      className={`block w-full px-3 py-2 text-left text-sm transition ${
+                        unavailable
+                          ? 'cursor-not-allowed text-[var(--muted)] opacity-60'
+                          : `text-[var(--text)] hover:bg-[var(--panel-2)] ${
+                              lang.id === selectedId
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : ''
+                            }`
+                      }`}
+                      onClick={() => {
+                        if (unavailable) return
+                        onChange(lang)
+                        setOpen(false)
+                        setQuery('')
+                      }}
+                    >
+                      {lang.name}
+                      {unavailable ? ' (unavailable)' : ''}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </>
