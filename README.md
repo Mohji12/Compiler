@@ -139,8 +139,8 @@ Optional: `--email admin@example.com --full-name "Platform Admin"` (password is 
 
 Once the server is running, access the interactive API documentation:
 
-- Swagger UI: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
+- Swagger UI: http://127.0.0.1:8000/docs (same-origin assets under `/docs-assets/`; no CDN)
+- ReDoc: http://127.0.0.1:8000/redoc (`ENABLE_API_DOCS=false` disables both)
 
 ## API Endpoints
 

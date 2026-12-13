@@ -37,7 +37,7 @@ services:
         limits:
           cpus: "2.00"
           memory: 2048M
-    # docs/redoc remain behind proxy; restrict at edge firewall / ALB rules in Phase 15
+    # OpenAPI UI: set ENABLE_API_DOCS=false for public production; assets are same-origin /docs-assets
 
   package-worker:
     environment:

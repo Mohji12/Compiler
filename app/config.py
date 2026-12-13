@@ -154,6 +154,13 @@ class Settings(BaseSettings):
         default="1.0.0",
         description="Application version",
     )
+    enable_api_docs: bool = Field(
+        default=True,
+        description=(
+            "Serve /docs, /redoc, /openapi.json and /docs-assets. "
+            "Set false in locked-down production environments."
+        ),
+    )
     log_level: str = Field(
         default="INFO",
         description="Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)",

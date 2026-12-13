@@ -21,3 +21,10 @@ ssh -L 8080:127.0.0.1:8080 ubuntu@<ec2-private-ip>
 ## WebSockets
 
 LSP WebSocket path `/api/v1/lsp/ws` requires Upgrade headers (already configured in `deployment/nginx/default.conf`).
+
+## API docs (Swagger / ReDoc)
+
+Proxy routes `/docs`, `/redoc`, `/openapi.json`, and `/docs-assets/` to the backend.
+Swagger UI / ReDoc load **same-origin** assets from `/docs-assets/` (no CDN), which
+satisfies the edge CSP. Toggle with `ENABLE_API_DOCS` (staging default `true`,
+production example `false`).
