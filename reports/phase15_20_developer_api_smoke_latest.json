@@ -1,0 +1,170 @@
+{
+  "started_at": "2026-12-20T23:07:30.526130+00:00",
+  "finished_at": "2026-12-20T23:09:48.587870+00:00",
+  "api_base": "http://127.0.0.1:8080",
+  "summary": {
+    "passed": 11,
+    "failed": 6,
+    "skipped": 4,
+    "blocked": 1
+  },
+  "blockers": [
+    "6 failed case(s); see JSON report for details"
+  ],
+  "cases": [
+    {
+      "name": "health",
+      "status": "passed",
+      "detail": "{\"backend_status\":\"healthy\",\"judge0_status\":\"healthy\",\"languages_count\":47}",
+      "duration_ms": 55692.0,
+      "http_status": 200
+    },
+    {
+      "name": "auth_missing_api_key",
+      "status": "passed",
+      "detail": "{\"detail\":\"Missing X-API-Key header\"}",
+      "duration_ms": 1051.7,
+      "http_status": 401
+    },
+    {
+      "name": "auth_invalid_api_key",
+      "status": "passed",
+      "detail": "{\"detail\":\"Invalid API key\"}",
+      "duration_ms": 2400.1,
+      "http_status": 401
+    },
+    {
+      "name": "developer_languages",
+      "status": "failed",
+      "detail": "Internal Server Error",
+      "duration_ms": 1183.3,
+      "http_status": 500
+    },
+    {
+      "name": "developer_runtimes",
+      "status": "failed",
+      "detail": "Internal Server Error",
+      "duration_ms": 1206.1,
+      "http_status": 500
+    },
+    {
+      "name": "api_key_list_masked",
+      "status": "passed",
+      "detail": "keys=1 leaked=False",
+      "duration_ms": 1728.6,
+      "http_status": 200
+    },
+    {
+      "name": "developer_usage",
+      "status": "passed",
+      "detail": "{\"period\": \"2026-12-20\", \"used\": 0, \"limit\": 100, \"remaining\": 100}",
+      "duration_ms": 5105.0,
+      "http_status": 200
+    },
+    {
+      "name": "execute_python_standard",
+      "status": "blocked",
+      "detail": "Python language unavailable",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "execute_javascript",
+      "status": "skipped",
+      "detail": "JS not in catalog",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "execute_c",
+      "status": "skipped",
+      "detail": "C unavailable",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "execute_cpp",
+      "status": "skipped",
+      "detail": "C++ unavailable",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "execute_java",
+      "status": "skipped",
+      "detail": "Java unavailable",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "async_submit",
+      "status": "failed",
+      "detail": "no python",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "async_poll_terminal",
+      "status": "failed",
+      "detail": "no submission",
+      "duration_ms": 0.6,
+      "http_status": null
+    },
+    {
+      "name": "async_invalid_id",
+      "status": "passed",
+      "detail": "{\"detail\":\"Submission not found\"}",
+      "duration_ms": 3181.8,
+      "http_status": 404
+    },
+    {
+      "name": "cross_account_submission_isolation",
+      "status": "failed",
+      "detail": "no submission",
+      "duration_ms": 0.0,
+      "http_status": null
+    },
+    {
+      "name": "packages_search_api_key",
+      "status": "passed",
+      "detail": "{\"items\":[{\"id\":1,\"name\":\"numpy\",\"normalized_name\":\"numpy\",\"summary\":\"Fundamental package for array computing in Python\",\"description\":\"NumPy is the fundamental package for scientific computing with Python.\",\"home_page\":\"https://numpy.org/\",\"approval_status\":\"approved\",\"is_active\":true,\"pypi_project",
+      "duration_ms": 1045.6,
+      "http_status": 200
+    },
+    {
+      "name": "api_key_last_used_updated",
+      "status": "failed",
+      "detail": "last_used_at=None",
+      "duration_ms": 343.8,
+      "http_status": 200
+    },
+    {
+      "name": "api_key_revoke_rejected",
+      "status": "passed",
+      "detail": "{\"detail\":\"API key has been revoked\"}",
+      "duration_ms": 4071.4,
+      "http_status": 401
+    },
+    {
+      "name": "api_key_expired_rejected",
+      "status": "passed",
+      "detail": "{\"detail\":\"API key has expired\"}",
+      "duration_ms": 4022.1,
+      "http_status": 401
+    },
+    {
+      "name": "api_key_rotate",
+      "status": "passed",
+      "detail": "old=401 new=200",
+      "duration_ms": 7776.7,
+      "http_status": 200
+    },
+    {
+      "name": "usage_burst_stable",
+      "status": "passed",
+      "detail": "codes=[200, 200, 200, 200, 200]",
+      "duration_ms": 631.0,
+      "http_status": 200
+    }
+  ]
+}

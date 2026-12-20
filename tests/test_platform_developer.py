@@ -52,6 +52,7 @@ def _setup_client_with_key(*, daily_limit=100, rpm=100):
 
 
 def _mock_judge0(**methods):
+    """Patch Judge0 used by async submit/poll paths."""
     service = AsyncMock()
     for name, value in methods.items():
         setattr(service, name, value)
@@ -60,6 +61,14 @@ def _mock_judge0(**methods):
     return patch(
         "app.services.developer_service.Judge0Service",
         return_value=service,
+    )
+
+
+def _mock_dispatch_execute(result: dict):
+    """Sync execute imports dispatch_execute inside the function body."""
+    return patch(
+        "app.services.execution_dispatch.dispatch_execute",
+        new=AsyncMock(return_value=result),
     )
 
 
@@ -76,9 +85,10 @@ def test_developer_execute_records_usage_and_returns_result():
         "compile_output": None,
         "execution_time": 0.12,
         "memory_kb": 3430,
+        "runtime_id": "python-standard",
     }
 
-    with _mock_judge0(execute_code=AsyncMock(return_value=mock_result)):
+    with _mock_dispatch_execute(mock_result):
         response = client.post(
             "/api/v1/developer/execute",
             headers={"X-API-Key": api_key},
@@ -142,7 +152,7 @@ def test_daily_quota_enforcement():
         "execution_time": 0.1,
         "memory_kb": 1000,
     }
-    with _mock_judge0(execute_code=AsyncMock(return_value=success)):
+    with _mock_dispatch_execute(success):
         first = client.post(
             "/api/v1/developer/execute",
             headers={"X-API-Key": api_key},
@@ -186,8 +196,8 @@ def test_concurrent_quota_enforcement():
             json={"language_id": 71, "source_code": "print(1)", "stdin": ""},
         ).status_code
 
-    # Single shared Judge0 mock — nested per-thread patches race and under-count successes.
-    with _mock_judge0(execute_code=AsyncMock(return_value=success)):
+    # Single shared dispatch mock — nested per-thread patches race and under-count successes.
+    with _mock_dispatch_execute(success):
         with ThreadPoolExecutor(max_workers=8) as pool:
             statuses = list(pool.map(_hit, range(8)))
 
@@ -209,7 +219,7 @@ def test_rate_limit_returns_429():
         "execution_time": 0.01,
         "memory_kb": 100,
     }
-    with _mock_judge0(execute_code=AsyncMock(return_value=success)):
+    with _mock_dispatch_execute(success):
         codes = [
             client.post(
                 "/api/v1/developer/execute",

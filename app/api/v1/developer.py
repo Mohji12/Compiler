@@ -23,7 +23,6 @@ from app.services.developer_service import (
 from app.services.judge0_service import (
     ConnectionError,
     InvalidLanguageError,
-    Judge0Service,
     QueueLimitError,
     ServiceUnavailableError,
 )
@@ -32,12 +31,27 @@ from app.services.usage_service import get_usage_snapshot
 router = APIRouter(prefix="/developer", tags=["developer"])
 
 
+async def _maybe_await(value):
+    """Support images where catalog helpers are sync or async."""
+    if hasattr(value, "__await__"):
+        return await value
+    return value
+
+
 @router.get("/languages", response_model=List[Judge0Language])
 async def developer_languages(_: ApiKeyContext):
     """Same degraded catalog as studio /languages (no hard 503 when Judge0 is down)."""
     from app.services.execution_dispatch import list_languages_for_studio
 
-    return await list_languages_for_studio()
+    return await _maybe_await(list_languages_for_studio())
+
+
+@router.get("/runtimes")
+async def developer_runtimes(db: DbSession, _: ApiKeyContext):
+    """Execution runtime profiles (standard Judge0 + enhanced Python) for external clients."""
+    from app.services.execution_dispatch import list_runtime_profiles
+
+    return await _maybe_await(list_runtime_profiles(db))
 
 
 @router.post("/execute", response_model=DeveloperExecuteResponse)

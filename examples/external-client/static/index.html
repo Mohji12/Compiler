@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>btcCode External Client Demo</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --text: #e7ecf1;
+      --muted: #8b9aab;
+      --accent: #2f9e7a;
+      --danger: #d35a5a;
+      --border: #2a3542;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --sans: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(1200px 600px at 10% -10%, #1c2a33 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    header {
+      padding: 1.25rem 1.5rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: 0.02em;
+    }
+    header p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      padding: 1rem 1.5rem 2rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    select, textarea, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.7rem;
+      font: inherit;
+    }
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    #stdin { min-height: 72px; }
+    button {
+      background: var(--accent);
+      color: #04140f;
+      border: 0;
+      border-radius: 6px;
+      padding: 0.65rem 1.1rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+    }
+    .panel h2 {
+      margin: 0 0 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    #status { font-family: var(--mono); font-size: 0.85rem; }
+    #output {
+      white-space: pre-wrap;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      min-height: 120px;
+      margin: 0;
+    }
+    .err { color: var(--danger); }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
+    .note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>btcCode External Client</h1>
+    <p>Sample third-party app. API key stays on the proxy — never in this page.</p>
+  </header>
+  <main>
+    <div class="row">
+      <label>Language
+        <select id="language"></select>
+      </label>
+      <label>Runtime
+        <select id="runtime">
+          <option value="">default (Judge0)</option>
+          <option value="python-standard">python-standard</option>
+          <option value="python-enhanced">python-enhanced</option>
+        </select>
+      </label>
+      <button id="runBtn" type="button">Run Code</button>
+    </div>
+    <label>Source
+      <textarea id="source">print("Hello from external client")
+print(10 + 20)
+</textarea>
+    </label>
+    <label>Standard input
+      <textarea id="stdin" placeholder="Optional stdin lines"></textarea>
+    </label>
+    <section class="panel">
+      <h2>Status</h2>
+      <div id="status">Idle</div>
+      <div class="meta" id="meta"></div>
+    </section>
+    <section class="panel">
+      <h2>Output</h2>
+      <pre id="output"></pre>
+    </section>
+    <p class="note">Proxy allow-lists <code>/api/v1/developer/*</code> and package routes only. Secrets never reach the browser.</p>
+  </main>
+  <script>
+    const languageEl = document.getElementById("language");
+    const runtimeEl = document.getElementById("runtime");
+    const sourceEl = document.getElementById("source");
+    const stdinEl = document.getElementById("stdin");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+    const metaEl = document.getElementById("meta");
+    const runBtn = document.getElementById("runBtn");
+
+    const starters = {
+      python: `print("Hello from external client")\nprint(10 + 20)\n`,
+      javascript: `console.log("Hello from external client");\nconsole.log(10 + 20);\n`,
+      c: `#include <stdio.h>\nint main(){printf("Hello from external client\\n");printf("%d\\n",10+20);return 0;}\n`,
+      "c++": `#include <iostream>\nint main(){std::cout<<"Hello from external client\\n"<<(10+20)<<std::endl;return 0;}\n`,
+      java: `public class Main{public static void main(String[] a){System.out.println("Hello from external client");System.out.println(10+20);}}\n`,
+    };
+
+    let languages = [];
+    let lastFamily = "python";
+
+    function familyOf(name) {
+      const n = (name || "").toLowerCase();
+      if (n.includes("python")) return "python";
+      if (n.includes("javascript") || n.includes("node")) return "javascript";
+      if (n.startsWith("c++") || n.includes("c++")) return "c++";
+      if (n.startsWith("c (") || n === "c") return "c";
+      if (n.includes("java")) return "java";
+      return "other";
+    }
+
+    async function loadLanguages() {
+      statusEl.textContent = "Loading languages…";
+      const res = await fetch("/api/v1/developer/languages");
+      if (!res.ok) throw new Error(`languages HTTP ${res.status}`);
+      languages = await res.json();
+      languageEl.innerHTML = "";
+      for (const lang of languages) {
+        if (lang.available === false) continue;
+        const opt = document.createElement("option");
+        opt.value = String(lang.id);
+        opt.textContent = `${lang.name} (#${lang.id})`;
+        languageEl.appendChild(opt);
+      }
+      const py = [...languageEl.options].find((o) => /python/i.test(o.textContent));
+      if (py) languageEl.value = py.value;
+      statusEl.textContent = `Loaded ${languageEl.options.length} languages`;
+    }
+
+    languageEl.addEventListener("change", () => {
+      const selected = languages.find((l) => String(l.id) === languageEl.value);
+      const fam = familyOf(selected && selected.name);
+      if (fam !== lastFamily && starters[fam]) {
+        // Only replace starter if user still has previous starter text.
+        const prev = starters[lastFamily] || "";
+        if (sourceEl.value.trim() === prev.trim() || !sourceEl.value.trim()) {
+          sourceEl.value = starters[fam];
+        }
+        lastFamily = fam;
+      }
+    });
+
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      statusEl.textContent = "Running…";
+      statusEl.classList.remove("err");
+      outputEl.textContent = "";
+      metaEl.textContent = "";
+      try {
+        const body = {
+          language_id: Number(languageEl.value),
+          source_code: sourceEl.value,
+          stdin: stdinEl.value,
+        };
+        if (runtimeEl.value) body.runtime_id = runtimeEl.value;
+        const res = await fetch("/proxy/execute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `Error HTTP ${res.status}`;
+          statusEl.classList.add("err");
+          outputEl.textContent = typeof data.detail === "string" ? data.detail : JSON.stringify(data, null, 2);
+          return;
+        }
+        statusEl.textContent = `${data.status || "Unknown"} (status_id=${data.status_id})`;
+        if (data.status_id !== 3) statusEl.classList.add("err");
+        const parts = [];
+        if (data.output) parts.push(data.output);
+        if (data.error) parts.push("STDERR:\n" + data.error);
+        if (data.compile_output) parts.push("COMPILE:\n" + data.compile_output);
+        outputEl.textContent = parts.join("\n\n") || "(empty)";
+        metaEl.textContent = [
+          data.execution_time != null ? `time=${data.execution_time}s` : null,
+          data.memory_kb != null ? `memory=${data.memory_kb} KB` : null,
+          data.runtime_id ? `runtime=${data.runtime_id}` : null,
+          data.id ? `id=${data.id}` : null,
+        ].filter(Boolean).join(" · ");
+      } catch (err) {
+        statusEl.textContent = "Request failed";
+        statusEl.classList.add("err");
+        outputEl.textContent = String(err);
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+
+    loadLanguages().catch((err) => {
+      statusEl.textContent = String(err);
+      statusEl.classList.add("err");
+    });
+  </script>
+</body>
+</html>
