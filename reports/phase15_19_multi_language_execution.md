@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20 (local staging)  
 **API under test:** `http://127.0.0.1:8080`  
-**Git tip (this phase):** pending commit on `main`  
+**Git tip (this phase):** `b9d3cf8` on `main` (pushed)  
 **Stable IntelliSense checkpoint:** `v0.2.0-intellisense-stable`
 
 ## 1. Architecture assessment
