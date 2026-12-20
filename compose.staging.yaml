@@ -101,7 +101,8 @@ services:
       DB_HOST: mysql
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:-staging-redis-change-me}
-      JUDGE0_URL: ${JUDGE0_URL:-http://host.docker.internal:2358}
+      # Do not interpolate host .env JUDGE0_URL=localhost (breaks in-container access).
+      JUDGE0_URL: ${JUDGE0_DOCKER_URL:-http://host.docker.internal:2358}
       ENHANCED_PYTHON_URL: http://enhanced-python:8090
       ENHANCED_PYTHON_ENABLED: "true"
       # Staging default: single worker for stability under Docker Desktop resource limits

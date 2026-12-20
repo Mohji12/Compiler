@@ -1,0 +1,2444 @@
+{
+  "phase": "15.19",
+  "started_at": "2026-12-20T20:50:11.740471+00:00",
+  "api_base": "http://127.0.0.1:8080",
+  "health": {
+    "status_code": 200,
+    "body": {
+      "backend_status": "healthy",
+      "judge0_status": "healthy",
+      "languages_count": 47
+    }
+  },
+  "runtimes": {
+    "items": [
+      {
+        "id": "python-standard",
+        "name": "Python Standard",
+        "description": "Judge0 language 71 (Python 3.8.1). Stdlib only; no third-party packages.",
+        "python_version": "3.8.1",
+        "judge0_language_id": 71,
+        "supports_packages": false,
+        "cpu_time_limit_seconds": 5,
+        "wall_time_limit_seconds": 10,
+        "memory_limit_kb": 256000,
+        "max_processes": 64,
+        "max_output_bytes": 65536,
+        "available": true,
+        "packages": {}
+      },
+      {
+        "id": "python-enhanced",
+        "name": "Python Enhanced",
+        "description": "Isolated executor with a fixed, security-reviewed package set. Trusted local testing only until production isolation review completes.",
+        "python_version": "3.11.11",
+        "judge0_language_id": null,
+        "supports_packages": true,
+        "cpu_time_limit_seconds": 5,
+        "wall_time_limit_seconds": 15,
+        "memory_limit_kb": 512000,
+        "max_processes": 32,
+        "max_output_bytes": 65536,
+        "available": true,
+        "packages": {
+          "numpy": "1.24.4",
+          "pandas": "2.0.3",
+          "scipy": "1.10.1",
+          "matplotlib": "3.7.5",
+          "scikit-learn": "1.3.2",
+          "seaborn": "0.13.2",
+          "sympy": "1.12",
+          "biopython": "1.83",
+          "pillow": "10.2.0",
+          "requests": "2.31.0"
+        }
+      }
+    ],
+    "default_runtime_id": "python-standard",
+    "enhanced_execution_enabled": true,
+    "notes": [
+      "Python Standard uses Judge0 language 71 (no third-party packages).",
+      "Python Enhanced uses the isolated executor with a fixed approved package set.",
+      "Locking a package updates the project manifest; analysis pip installs into .analysis-venv.",
+      "Execution availability requires Enhanced runtime enabled and a matching baked version.",
+      "Arbitrary URLs, git repos, custom indexes and shell installs are rejected.",
+      "Enhanced runtime is for trusted local/staging until production isolation review."
+    ]
+  },
+  "languages": [
+    {
+      "id": 45,
+      "name": "Assembly (NASM 2.14.02)"
+    },
+    {
+      "id": 46,
+      "name": "Bash (5.0.0)"
+    },
+    {
+      "id": 47,
+      "name": "Basic (FBC 1.07.1)"
+    },
+    {
+      "id": 75,
+      "name": "C (Clang 7.0.1)"
+    },
+    {
+      "id": 76,
+      "name": "C++ (Clang 7.0.1)"
+    },
+    {
+      "id": 48,
+      "name": "C (GCC 7.4.0)"
+    },
+    {
+      "id": 52,
+      "name": "C++ (GCC 7.4.0)"
+    },
+    {
+      "id": 49,
+      "name": "C (GCC 8.3.0)"
+    },
+    {
+      "id": 53,
+      "name": "C++ (GCC 8.3.0)"
+    },
+    {
+      "id": 50,
+      "name": "C (GCC 9.2.0)"
+    },
+    {
+      "id": 54,
+      "name": "C++ (GCC 9.2.0)"
+    },
+    {
+      "id": 86,
+      "name": "Clojure (1.10.1)"
+    },
+    {
+      "id": 51,
+      "name": "C# (Mono 6.6.0.161)"
+    },
+    {
+      "id": 77,
+      "name": "COBOL (GnuCOBOL 2.2)"
+    },
+    {
+      "id": 55,
+      "name": "Common Lisp (SBCL 2.0.0)"
+    },
+    {
+      "id": 56,
+      "name": "D (DMD 2.089.1)"
+    },
+    {
+      "id": 57,
+      "name": "Elixir (1.9.4)"
+    },
+    {
+      "id": 58,
+      "name": "Erlang (OTP 22.2)"
+    },
+    {
+      "id": 44,
+      "name": "Executable"
+    },
+    {
+      "id": 87,
+      "name": "F# (.NET Core SDK 3.1.202)"
+    },
+    {
+      "id": 59,
+      "name": "Fortran (GFortran 9.2.0)"
+    },
+    {
+      "id": 60,
+      "name": "Go (1.13.5)"
+    },
+    {
+      "id": 88,
+      "name": "Groovy (3.0.3)"
+    },
+    {
+      "id": 61,
+      "name": "Haskell (GHC 8.8.1)"
+    },
+    {
+      "id": 62,
+      "name": "Java (OpenJDK 13.0.1)"
+    },
+    {
+      "id": 63,
+      "name": "JavaScript (Node.js 12.14.0)"
+    },
+    {
+      "id": 78,
+      "name": "Kotlin (1.3.70)"
+    },
+    {
+      "id": 64,
+      "name": "Lua (5.3.5)"
+    },
+    {
+      "id": 89,
+      "name": "Multi-file program"
+    },
+    {
+      "id": 79,
+      "name": "Objective-C (Clang 7.0.1)"
+    },
+    {
+      "id": 65,
+      "name": "OCaml (4.09.0)"
+    },
+    {
+      "id": 66,
+      "name": "Octave (5.1.0)"
+    },
+    {
+      "id": 67,
+      "name": "Pascal (FPC 3.0.4)"
+    },
+    {
+      "id": 85,
+      "name": "Perl (5.28.1)"
+    },
+    {
+      "id": 68,
+      "name": "PHP (7.4.1)"
+    },
+    {
+      "id": 43,
+      "name": "Plain Text"
+    },
+    {
+      "id": 69,
+      "name": "Prolog (GNU Prolog 1.4.5)"
+    },
+    {
+      "id": 70,
+      "name": "Python (2.7.17)"
+    },
+    {
+      "id": 71,
+      "name": "Python (3.8.1)"
+    },
+    {
+      "id": 80,
+      "name": "R (4.0.0)"
+    },
+    {
+      "id": 72,
+      "name": "Ruby (2.7.0)"
+    },
+    {
+      "id": 73,
+      "name": "Rust (1.40.0)"
+    },
+    {
+      "id": 81,
+      "name": "Scala (2.13.2)"
+    },
+    {
+      "id": 82,
+      "name": "SQL (SQLite 3.27.2)"
+    },
+    {
+      "id": 83,
+      "name": "Swift (5.2.3)"
+    },
+    {
+      "id": 74,
+      "name": "TypeScript (3.7.4)"
+    },
+    {
+      "id": 84,
+      "name": "Visual Basic.Net (vbnc 0.0.0.5943)"
+    }
+  ],
+  "unavailable_languages": [],
+  "unsupported_requested_families": [],
+  "results": [
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_language",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 383.4637000109069,
+      "detail": {
+        "http_status": 500,
+        "body": "{\"detail\":\"Failed to execute code\"}"
+      }
+    },
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_runtime",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 50.27040001004934,
+      "detail": {
+        "http_status": 400,
+        "body": "{\"detail\":\"Unknown runtime_id: python-does-not-exist\"}"
+      }
+    },
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_submission_token",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 160.06170003674924,
+      "detail": {
+        "http_status": 500,
+        "body": "{\"detail\":\"Failed to fetch submission\"}"
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "execute_requires_auth",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 0.0,
+      "detail": {
+        "http_status": 401
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 8857.86950000329,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "ba117fa3-05e3-42c0-ac51-fca1ee0379f5",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.095,
+          "memory_kb": 7092,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10084.237199975178,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "42ed1660-2050-4920-ba1d-c9c09c5ef260",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.12,
+          "memory_kb": 3236,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 8816.685000027064,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "ed3fd019-ee27-4189-a9f4-b4276e180546",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.045,
+          "memory_kb": 4532,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11860.245399991982,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "5d06817a-8fdf-4c12-8fca-7c572e3b8585",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.136,
+          "memory_kb": 5548,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "loop_if",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "6\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 9235.171600012109,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "ad5d42ce-cb1c-4bc8-b90b-f79483b30307",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "6\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.072,
+          "memory_kb": 3488,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "function",
+      "outcome": "passed",
+      "expected": "42",
+      "actual_output": "42\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11773.273799975868,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "89e022af-eec2-484c-accb-2b6acb42f4e7",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "42\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.143,
+          "memory_kb": 5288,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "syntax_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "",
+      "duration_ms": 8903.870999987703,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "4968b1fb-f0bc-4aaa-b65c-40eaa9062025",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "  File \"script.py\", line 1\n    def (\n        ^\nSyntaxError: invalid syntax\n",
+          "compile_output": null,
+          "execution_time": 0.069,
+          "memory_kb": 5288,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "runtime_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "",
+      "duration_ms": 9157.492699974682,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "6cc05a39-904d-44e1-9f5a-08803d12953e",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "Traceback (most recent call last):\n  File \"script.py\", line 1, in <module>\n    print(1/0)\nZeroDivisionError: division by zero\n",
+          "compile_output": null,
+          "execution_time": 0.104,
+          "memory_kb": 6300,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6740.363599965349,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "timeout",
+      "outcome": "passed",
+      "expected": "5",
+      "actual_output": "",
+      "status_id": 5,
+      "status": "Time Limit Exceeded",
+      "error": "",
+      "duration_ms": 19658.29130000202,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 5,
+          "status": "Time Limit Exceeded",
+          "output": "",
+          "error": "Execution time limit exceeded",
+          "compile_output": null,
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 7127.280999964569,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "5e14ff55-bf52-49cd-82c7-1e1e3636e6f2",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.325,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 6762.146099994425,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "0e26c76b-9b81-4fc0-83ca-f8a3e0621010",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.158,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 6737.857999978587,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "b98810e3-08d5-4342-a714-5c4a0fe81fdb",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.125,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 7232.62840003008,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "244f8abc-143f-42fe-93ca-a4ec1e719030",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.281,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "loop_if",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "6\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 6737.956199969631,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "7da1eabc-3008-4bfa-83dc-cb95abe5e7c8",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "6\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.132,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "function",
+      "outcome": "passed",
+      "expected": "42",
+      "actual_output": "42\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 6803.227099997457,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "37e7ca6f-30c2-42b6-a2b6-a9fe770922c7",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "42\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.156,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "syntax_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Runtime Error",
+      "error": "",
+      "duration_ms": 6740.6874999869615,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "a8a9cc7d-1022-4342-8cb8-13720202313b",
+          "status_id": 11,
+          "status": "Runtime Error",
+          "output": "",
+          "error": "  File \"/tmp/workspaces/run_ljs4quss/main.py\", line 1\n    def (\n        ^\nSyntaxError: invalid syntax\n",
+          "compile_output": null,
+          "execution_time": 0.122,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "runtime_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Runtime Error",
+      "error": "",
+      "duration_ms": 6720.819999987725,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "a6ba58d7-a139-4f40-86bc-a36ba204004a",
+          "status_id": 11,
+          "status": "Runtime Error",
+          "output": "",
+          "error": "Traceback (most recent call last):\n  File \"/tmp/workspaces/run_arf94v06/main.py\", line 1, in <module>\n    print(1/0)\n          ~^~\nZeroDivisionError: division by zero\n",
+          "compile_output": null,
+          "execution_time": 0.109,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6621.79040000774,
+      "detail": {
+        "http_status": 400,
+        "body": {
+          "detail": "[{'type': 'string_too_short', 'loc': ['body', 'source_code'], 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "timeout",
+      "outcome": "passed",
+      "expected": "5",
+      "actual_output": "",
+      "status_id": 5,
+      "status": "Time Limit Exceeded",
+      "error": "",
+      "duration_ms": 21759.22070001252,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "91ea2af9-2891-406d-ba6f-56c5a4561121",
+          "status_id": 5,
+          "status": "Time Limit Exceeded",
+          "output": "",
+          "error": "Wall time limit (15.0s) exceeded",
+          "compile_output": null,
+          "execution_time": 15.048,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "numpy",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "1.24.4\n6\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11660.324800002854,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "e25a7ffb-6901-4e8a-bf0d-031fcc69fdfc",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1.24.4\n6\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 2.715,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "pandas",
+      "outcome": "passed",
+      "expected": "2",
+      "actual_output": "2.0.3\n2\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 12573.693400016055,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "2b76189b-820f-4703-a31c-606b41ef20a7",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "2.0.3\n2\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 5.331,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "scipy",
+      "outcome": "passed",
+      "expected": "ok",
+      "actual_output": "1.10.1\nok\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 7498.185399977956,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "be928c63-fc7f-4206-9ced-a3dd54360b57",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1.10.1\nok\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.794,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "sklearn",
+      "outcome": "passed",
+      "expected": "1",
+      "actual_output": "1\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11772.973600018304,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "d024341e-c7f0-4a42-a1f7-3c9408780ec3",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 5.11,
+          "memory_kb": null,
+          "runtime_id": "python-enhanced"
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 13962.910100002773,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "820a919d-91c8-4396-9790-dd74e651a1d8",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.021,
+          "memory_kb": 107400,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10801.224800001364,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "dfa541af-0f54-4b26-ac28-b6a1dcd1f2b5",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.009,
+          "memory_kb": 15988,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10266.180099977646,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "969d1e0e-2367-4707-a381-633d3d523f17",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.013,
+          "memory_kb": 16240,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "",
+      "duration_ms": 10389.771300018765,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "main.c:1:11: error: expected parameter declarator\nint main( { return 0; }\n          ^\nmain.c:1:11: error: expected ')'\nmain.c:1:9: note: to match this '('\nint main( { return 0; }\n        ^\nmain.c:1:24: error: expected function body after function declarator\nint main( { return 0; }\n                       ^\n3 errors generated.\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6803.027899994049,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10002.387499960605,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "5a7c66e9-0ddd-4cfe-9c13-d34fc903cf2d",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.02,
+          "memory_kb": 33224,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10182.281000015792,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "b8cea93b-764c-4e49-810a-c4920b8ab8fa",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.017,
+          "memory_kb": 26912,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 9877.791599952616,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "d44dda70-7e3a-47c0-8c99-d75fed291b33",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.026,
+          "memory_kb": 31680,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "",
+      "duration_ms": 10385.787900013383,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "main.cpp:1:1: error: main cannot be declared as global variable\nint main( { return 0; }\n^\nmain.cpp:1:13: error: expected expression\nint main( { return 0; }\n            ^\nmain.cpp:1:24: error: expected ';' after top level declarator\nint main( { return 0; }\n                       ^\n                       ;\n3 errors generated.\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7206.661899981555,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 14684.060900006443,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 14928.14560001716,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "deb55c69-1422-4c40-af4b-6ee7f87aefd4",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.228,
+          "memory_kb": 51528,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11205.42850001948,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "410d6ca4-0e4b-4cce-8f39-6da44006a16b",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.245,
+          "memory_kb": 52312,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "",
+      "duration_ms": 13010.374900011811,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Main.java:1: error: illegal start of type\npublic class Main { void broken( { }\n                                 ^\nMain.java:1: error: reached end of file while parsing\npublic class Main { void broken( { }\n                                    ^\n2 errors\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7218.758200004231,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11507.292700000107,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "eca1bebc-e2b8-4b95-bc0c-1e9ea8820aa7",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.881,
+          "memory_kb": 47952,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11475.736199994572,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "4c5659c2-9526-4dd7-9f37-e46b99d36226",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.356,
+          "memory_kb": 12452,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 9017.571399977896,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "aecea1f6-6bea-459d-b7f1-fb44af10a496",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.106,
+          "memory_kb": 7864,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "syntax_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "",
+      "duration_ms": 10899.18010000838,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "b2ddc23d-96a3-46b5-a777-88518705e403",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "/box/script.js:1\nfunction (\n^^^^^^^^\n\nSyntaxError: Function statements require a function name\n    at Module._compile (internal/modules/cjs/loader.js:895:18)\n    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)\n    at Module.load (internal/modules/cjs/loader.js:815:32)\n    at Function.Module._load (internal/modules/cjs/loader.js:727:14)\n    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)\n    at internal/main/run_main_module.js:17:11\n",
+          "compile_output": null,
+          "execution_time": 0.174,
+          "memory_kb": 7608,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "runtime_error",
+      "outcome": "failed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "status_id=11 not in [7, 8, 9, 10]; stderr=/box/script.js:1\nthrow new Error('boom');\n^\n\nError: boom\n    at Object.<anonymous> (/box/script.js:1:7)\n    at Module._compile (internal/modules/cjs/loader.js:9",
+      "duration_ms": 9048.031899961643,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "d141c243-14b4-4c8d-809a-a296875b3a23",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "/box/script.js:1\nthrow new Error('boom');\n^\n\nError: boom\n    at Object.<anonymous> (/box/script.js:1:7)\n    at Module._compile (internal/modules/cjs/loader.js:959:30)\n    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)\n    at Module.load (internal/modules/cjs/loader.js:815:32)\n    at Function.Module._load (internal/modules/cjs/loader.js:727:14)\n    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)\n    at internal/main/run_main_module.js:17:11\n",
+          "compile_output": null,
+          "execution_time": 0.084,
+          "memory_kb": 7444,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6682.466799975373,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 13162.590400024783,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 14499.696100014262,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6891.521699959412,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 13203.357199963648,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "79a2fe75-1f2e-429e-a32b-79244e39081e",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.163,
+          "memory_kb": 77448,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 13006.178199953865,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "d637b889-e9d9-4517-a28f-b7a90d0ef494",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.089,
+          "memory_kb": 28692,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6907.7858999953605,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 16642.470900027547,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 12270.554999995511,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "# command-line-arguments\n/usr/local/go-1.13.5/pkg/tool/linux_amd64/link: resize output file failed: truncate $WORK/b001/exe/a.out: file too large\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "",
+      "duration_ms": 10142.798099957872,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "# command-line-arguments\n./main.go:2:6: missing function body\n./main.go:2:12: syntax error: unexpected {, expecting )\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6805.830500030424,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 17055.240500019863,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 14057.815000007395,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "error: linking with `cc` failed: exit code: 1\n  |\n  = note: \"cc\" \"-Wl,--as-needed\" \"-Wl,-z,noexecstack\" \"-m64\" \"-L\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib\" \"main.main.7rcbfp3g-cgu.0.rcgu.o\" \"main.main.7rcbfp3g-cgu.1.rcgu.o\" \"main.main.7rcbfp3g-cgu.2.rcgu.o\" \"main.main.7rcbfp3g-cgu.3.rcgu.o\" \"main.main.7rcbfp3g-cgu.4.rcgu.o\" \"main.main.7rcbfp3g-cgu.5.rcgu.o\" \"-o\" \"main\" \"main.4s37gsrti678ik8u.rcgu.o\" \"-Wl,--gc-sections\" \"-pie\" \"-Wl,-zrelro\" \"-Wl,-znow\" \"-nodefaultlibs\" \"-L\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib\" \"-Wl,--start-group\" \"-Wl,-Bstatic\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-74488c47a41eb313.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libpanic_unwind-efbc2c947951b8cc.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libhashbrown-b177382d9a04ffbe.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_alloc-ba7d2244d33447d5.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libbacktrace-39569dc87e4ea301.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libbacktrace_sys-cd9e255bd82ddb5c.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_demangle-f83165e777dccb8d.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libunwind-10b085de263b1750.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcfg_if-9a4a22edf44da957.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/liblibc-68fabc677efa98de.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/liballoc-026dc0061b48e8b6.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_core-7bf75bb619341145.rlib\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcore-ef54709e300503ed.rlib\" \"-Wl,--end-group\" \"/usr/local/rust-1.40.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcompiler_builtins-4ed27d8420cb4abc.rlib\" \"-Wl,-Bdynamic\" \"-ldl\" \"-lrt\" \"-lpthread\" \"-lgcc_s\" \"-lc\" \"-lm\" \"-lrt\" \"-lpthread\" \"-lutil\" \"-lutil\"\n  = note: collect2: fatal error: ld terminated with signal 25 [File size limit exceeded], core dumped\n          compilation terminated.\n          \n\nerror: aborting due to previous error\n\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "",
+      "duration_ms": 15682.289100019261,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "error: this file contains an un-closed delimiter\n --> main.rs:1:12\n  |\n1 | fn main( {\n  |        - - ^\n  |        | |\n  |        | un-closed delimiter\n  |        un-closed delimiter\n\nerror: expected parameter name, found `{`\n --> main.rs:1:10\n  |\n1 | fn main( {\n  |          ^ expected parameter name\n\nerror: expected one of `->`, `where`, or `{`, found `<eof>`\n --> main.rs:1:11\n  |\n1 | fn main( {\n  |           ^ expected one of `->`, `where`, or `{` here\n\nerror: aborting due to 3 previous errors\n\n",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6795.760900015011,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10017.037699988578,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "ca37075e-1dd4-4c10-b4e5-fc72a077d847",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.622,
+          "memory_kb": 42416,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 11517.442300042603,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "28f59a98-535b-46f2-a19d-8c67fcc64804",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.028,
+          "memory_kb": 3516,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6713.344100047834,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10021.848400007002,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "4b3bd136-3501-4582-acfe-cba618c3ba4d",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.622,
+          "memory_kb": 15540,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 8916.505000030156,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "eb7c0358-5d26-4f2f-8d2e-a27d491cb94a",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.253,
+          "memory_kb": 9316,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 9821.23360002879,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "90fd9fac-f4e7-41c9-a808-09a15e30625c",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.162,
+          "memory_kb": 9320,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 6790.779199975077,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 15682.803200033959,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": 6,
+      "status": "Compilation Error",
+      "error": "status_id=6 not in [3]; stderr=",
+      "duration_ms": 15212.544900015928,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "",
+          "status_id": 6,
+          "status": "Compilation Error",
+          "output": "",
+          "error": null,
+          "compile_output": "Compilation time limit exceeded.",
+          "execution_time": null,
+          "memory_kb": null,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7645.780200022273,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 16204.140099987853,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "d7609e8a-ffb6-457a-a43b-7f4a28978a01",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.112,
+          "memory_kb": 222888,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 13857.77699999744,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "9693640a-2d9c-4371-992d-a5656b6326c9",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.043,
+          "memory_kb": 60424,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7068.072699999902,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 12717.606199963484,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "e4744658-9229-433b-a22f-9a11f618f363",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.135,
+          "memory_kb": 6840,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10219.926999998279,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "e6481402-499e-41b6-ab2f-beba02958152",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.041,
+          "memory_kb": 1696,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10658.137799997348,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "cd6f71be-bb47-45ff-ae89-abb6a6f6e8ff",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.056,
+          "memory_kb": 1972,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7371.614800009411,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "status_id=11 not in [3]; stderr=Fatal error: the limit on the number of open files is too low\n",
+      "duration_ms": 13645.964899973478,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "4a43f724-4837-4444-87f8-120ce1b1493a",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "Fatal error: the limit on the number of open files is too low\n",
+          "compile_output": null,
+          "execution_time": 0.656,
+          "memory_kb": 30988,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "status_id=11 not in [3]; stderr=Fatal error: the limit on the number of open files is too low\n",
+      "duration_ms": 19649.739900021814,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "090d43b1-9a0b-428f-b82f-1ab7303f2064",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "Fatal error: the limit on the number of open files is too low\n",
+          "compile_output": null,
+          "execution_time": 0.214,
+          "memory_kb": 4656,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 7115.717900043819,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 42260.82389999647,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "f112323b-9e12-424f-887b-cfa42f4015d0",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.117,
+          "memory_kb": 2620,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 20695.74479997391,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "63c73adf-9b29-4758-a386-4ac12d229e75",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.109,
+          "memory_kb": 1292,
+          "runtime_id": null
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 14025.5442999769,
+      "detail": {
+        "http_status": 500,
+        "body": {
+          "detail": "Failed to execute code"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "async_submission_poll",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "async-ok\n",
+      "status_id": 3,
+      "status": "",
+      "error": "",
+      "duration_ms": 18279.364000016358,
+      "detail": {
+        "token": "b693118e-d33e-4c03-80a5-da1443624c9e",
+        "final": {
+          "token": "b693118e-d33e-4c03-80a5-da1443624c9e",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "async-ok\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.458,
+          "memory_kb": 19
+        }
+      }
+    }
+  ],
+  "summary": {
+    "passed": 75,
+    "failed": 12,
+    "skipped": 0,
+    "unsupported": 0,
+    "blocked": 0
+  },
+  "blockers": [],
+  "finished_at": "2026-12-20T21:05:49.766682+00:00",
+  "judge0_healthy": true,
+  "enhanced_available": true
+}
