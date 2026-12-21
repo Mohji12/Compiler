@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-21  
 **API under test:** `http://127.0.0.1:8080`  
-**Git tip:** pending push  
+**Git tip:** `a200bf9` (+ follow-up commit)  
 **Stable IntelliSense checkpoint:** `v0.2.0-intellisense-stable`
 
 ## 1. Implementation summary
@@ -86,7 +86,7 @@ pytest tests/test_platform_api_keys.py tests/test_platform_developer.py -q
 
 Coverage: create/mask keys, revoke, expire, rotate, invalid key, execute+usage (mocked dispatch), cross-account submission 404, daily quota 429, concurrent quota, RPM 429.
 
-### Live smoke (staging) — executed 2026-12-20T23:07Z
+### Live smoke (staging) — re-run 2026-12-21T05:52Z
 
 Command:
 
@@ -95,16 +95,19 @@ python scripts/developer_api_smoke.py --base http://127.0.0.1:8080 --pace 6.5
 ```
 
 ```json
-{ "passed": 11, "failed": 6, "skipped": 4, "blocked": 1 }
+{ "passed": 25, "failed": 3, "skipped": 0, "blocked": 0 }
 ```
 
 Exit code **1**. Evidence: `reports/phase15_20_developer_api_smoke_latest.{json,md}`.
 
-| Passed (executed) | Failed / blocked |
-|-------------------|------------------|
-| health, missing/invalid key, list masked, usage, async invalid id, packages search, revoke, expire, rotate, usage burst | `developer_languages` / `developer_runtimes` HTTP **500** (`await` on sync `list_runtime_profiles` in staging image) → execute matrix **blocked**; async/isolation dependent cases failed; `last_used_at` not set (no execute path) |
+**Passed (executed):** health; missing/invalid key; languages (47); runtimes (standard+enhanced); masked keys; usage; Python standard + Enhanced NumPy `1.24.4`; runtime error; invalid runtime 400; empty source 422; JavaScript/C/C++; async submit+poll; cross-account 404; packages search; last_used; revoke/expire/rotate; usage burst.
 
-Fix in tree: `_maybe_await()` in `developer.py` for sync/async catalog helpers. Hot-deploy to staging was blocked when Docker Desktop stopped responding (`docker ps` / `docker cp` hung). **Re-run smoke after backend recreate with rebuilt image.**
+**Failed (executed, not claimed as pass):**
+1. `execute_python_stdin_multi` — HTTP 200 but stdout mismatch vs expected multi-line input echo
+2. `error_invalid_language` — HTTP **500** (`Failed to execute code`) instead of 400 (should map `InvalidLanguageError` more cleanly on this image)
+3. `execute_java` — Compilation Error (same Judge0 resource ceiling as Phase 15.19)
+
+Hot-fix notes: staging container received `_maybe_await` + ImportError fallback for `list_languages_for_studio`; full image rebuild still recommended for EC2.
 
 ## 5. Sample integration code
 

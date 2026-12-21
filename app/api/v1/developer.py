@@ -41,9 +41,22 @@ async def _maybe_await(value):
 @router.get("/languages", response_model=List[Judge0Language])
 async def developer_languages(_: ApiKeyContext):
     """Same degraded catalog as studio /languages (no hard 503 when Judge0 is down)."""
-    from app.services.execution_dispatch import list_languages_for_studio
+    try:
+        from app.services.execution_dispatch import list_languages_for_studio
+    except ImportError:
+        list_languages_for_studio = None  # type: ignore[assignment]
 
-    return await _maybe_await(list_languages_for_studio())
+    if list_languages_for_studio is not None:
+        return await _maybe_await(list_languages_for_studio())
+
+    # Older images without the studio catalog helper.
+    from app.services.judge0_service import Judge0Service
+
+    judge0 = Judge0Service()
+    try:
+        return await judge0.get_languages()
+    finally:
+        await judge0.close()
 
 
 @router.get("/runtimes")
