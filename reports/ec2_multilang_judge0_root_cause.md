@@ -1,7 +1,7 @@
 # EC2 Multi-Language Execution Failure — Root Cause Report
 
 **Date:** 2026-12-21  
-**Git tip (this fix):** see push after commit  
+**Git tip (this fix):** `fdd01e9`  
 **Local verification host:** Windows staging `http://127.0.0.1:8080` (Judge0 CE present)
 
 ## 1. Exact root cause
