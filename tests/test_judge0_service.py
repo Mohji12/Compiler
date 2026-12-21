@@ -137,6 +137,24 @@ class TestJudge0Service:
                 )
 
     @pytest.mark.asyncio
+    async def test_submit_code_invalid_language_422(self, judge0_service):
+        """Judge0 may reject unknown language IDs with HTTP 422."""
+        mock_response = MagicMock()
+        mock_response.status_code = 422
+        mock_response.raise_for_status.side_effect = HTTPStatusError(
+            "Unprocessable", request=MagicMock(), response=mock_response
+        )
+        mock_client = AsyncMock()
+        mock_client.post.return_value = mock_response
+        with patch.object(judge0_service, "get_client", return_value=mock_client):
+            with pytest.raises(InvalidLanguageError):
+                await judge0_service.submit_code(
+                    language_id=999999,
+                    source_code="print(1)",
+                    stdin="",
+                )
+
+    @pytest.mark.asyncio
     async def test_get_submission_success(self, judge0_service, mock_judge0_response_success):
         """Test successful submission fetch."""
         mock_response = MagicMock()

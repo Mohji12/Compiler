@@ -1,211 +1,209 @@
 {
-  "started_at": "2026-12-21T05:52:31.033913+00:00",
-  "finished_at": "2026-12-21T05:55:15.778307+00:00",
+  "started_at": "2026-12-21T15:45:40.386984+00:00",
+  "finished_at": "2026-12-21T15:48:25.688784+00:00",
   "api_base": "http://127.0.0.1:8080",
   "summary": {
-    "passed": 25,
-    "failed": 3,
+    "passed": 28,
+    "failed": 0,
     "skipped": 0,
     "blocked": 0
   },
-  "blockers": [
-    "3 failed case(s); see JSON report for details"
-  ],
+  "blockers": [],
   "cases": [
     {
       "name": "health",
       "status": "passed",
       "detail": "{\"backend_status\":\"healthy\",\"judge0_status\":\"healthy\",\"languages_count\":47}",
-      "duration_ms": 1013.3,
+      "duration_ms": 2594.0,
       "http_status": 200
     },
     {
       "name": "auth_missing_api_key",
       "status": "passed",
       "detail": "{\"detail\":\"Missing X-API-Key header\"}",
-      "duration_ms": 34.7,
+      "duration_ms": 93.0,
       "http_status": 401
     },
     {
       "name": "auth_invalid_api_key",
       "status": "passed",
       "detail": "{\"detail\":\"Invalid API key\"}",
-      "duration_ms": 36.2,
+      "duration_ms": 1393.9,
       "http_status": 401
     },
     {
       "name": "developer_languages",
       "status": "passed",
       "detail": "count=47",
-      "duration_ms": 783.6,
+      "duration_ms": 2801.8,
       "http_status": 200
     },
     {
       "name": "developer_runtimes",
       "status": "passed",
       "detail": "ids=['python-standard', 'python-enhanced'] judge0=None enhanced=None",
-      "duration_ms": 56.3,
+      "duration_ms": 199.1,
       "http_status": 200
     },
     {
       "name": "api_key_list_masked",
       "status": "passed",
       "detail": "keys=1 leaked=False",
-      "duration_ms": 67.4,
+      "duration_ms": 163.6,
       "http_status": 200
     },
     {
       "name": "developer_usage",
       "status": "passed",
       "detail": "{\"period\": \"2026-12-21\", \"used\": 0, \"limit\": 100, \"remaining\": 100}",
-      "duration_ms": 87.5,
+      "duration_ms": 75.3,
       "http_status": 200
     },
     {
       "name": "execute_python_standard",
       "status": "passed",
       "detail": "status=Accepted out='Hello from developer API\\n30\\n' runtime=python-standard",
-      "duration_ms": 10579.5,
+      "duration_ms": 11332.9,
       "http_status": 200
     },
     {
       "name": "execute_python_enhanced_numpy",
       "status": "passed",
       "detail": "status=Accepted out='1.24.4\\n6\\n' runtime=python-enhanced",
-      "duration_ms": 9985.2,
+      "duration_ms": 11618.5,
       "http_status": 200
     },
     {
       "name": "execute_python_stdin_multi",
-      "status": "failed",
-      "detail": "",
-      "duration_ms": 20233.7,
+      "status": "passed",
+      "detail": "lang=Python (3.8.1)#71 status=Accepted out='line1\\nline2\\n'",
+      "duration_ms": 16312.5,
       "http_status": 200
     },
     {
       "name": "execute_python_runtime_error",
       "status": "passed",
       "detail": "status_id=11",
-      "duration_ms": 17041.4,
+      "duration_ms": 30470.8,
       "http_status": 200
     },
     {
       "name": "error_invalid_runtime",
       "status": "passed",
       "detail": "{\"detail\":\"Unknown runtime_id: not-a-runtime\"}",
-      "duration_ms": 6679.7,
+      "duration_ms": 7040.0,
       "http_status": 400
     },
     {
       "name": "error_invalid_language",
-      "status": "failed",
-      "detail": "{\"detail\":\"Failed to execute code\"}",
-      "duration_ms": 7278.4,
-      "http_status": 500
+      "status": "passed",
+      "detail": "{\"detail\":\"Invalid language ID\"}",
+      "duration_ms": 9051.2,
+      "http_status": 400
     },
     {
       "name": "error_empty_source",
       "status": "passed",
       "detail": "{\"detail\":[{\"type\":\"string_too_short\",\"loc\":[\"body\",\"source_code\"],\"msg\":\"String should have at least 1 character\",\"input\":\"\",\"ctx\":{\"min_length\":1}}]}",
-      "duration_ms": 57.4,
+      "duration_ms": 110.8,
       "http_status": 422
     },
     {
       "name": "execute_javascript",
       "status": "passed",
       "detail": "status=Accepted out='js-ok\\n4\\n' runtime=None",
-      "duration_ms": 12750.7,
+      "duration_ms": 14527.8,
       "http_status": 200
     },
     {
       "name": "execute_c",
       "status": "passed",
       "detail": "status=Accepted out='c-ok\\n' runtime=None",
-      "duration_ms": 14992.6,
+      "duration_ms": 11381.8,
       "http_status": 200
     },
     {
       "name": "execute_cpp",
       "status": "passed",
       "detail": "status=Accepted out='cpp-ok\\n' runtime=None",
-      "duration_ms": 15424.6,
+      "duration_ms": 11727.6,
       "http_status": 200
     },
     {
       "name": "execute_java",
-      "status": "failed",
-      "detail": "status=Compilation Error out='' runtime=None",
-      "duration_ms": 15510.3,
+      "status": "passed",
+      "detail": "status=Accepted",
+      "duration_ms": 13241.1,
       "http_status": 200
     },
     {
       "name": "async_submit",
       "status": "passed",
-      "detail": "{'id': '3759b381-003d-4d09-ba16-02a8c5d8b6b0', 'token': '81a06936-a249-44ca-8b49-9c95fa0b8dd7'}",
-      "duration_ms": 13365.3,
+      "detail": "{'id': '5e31ae30-6e13-40ed-abaf-11d860f7952f', 'token': '6229ae22-d0e8-47ac-a445-083424d4e68e'}",
+      "duration_ms": 6711.4,
       "http_status": 202
     },
     {
       "name": "async_poll_terminal",
       "status": "passed",
-      "detail": "{\"id\": \"3759b381-003d-4d09-ba16-02a8c5d8b6b0\", \"token\": \"81a06936-a249-44ca-8b49-9c95fa0b8dd7\", \"status_id\": 3, \"status\": \"Accepted\", \"output\": \"async-ok\\n\", \"error\": null, \"compile_output\": null, \"execution_time\": 0.141, \"memory_kb\": 13208, \"runtime_id\": null, \"language_id\": 70, \"created_at\": \"2026",
-      "duration_ms": 11954.1,
+      "detail": "{\"id\": \"5e31ae30-6e13-40ed-abaf-11d860f7952f\", \"token\": \"6229ae22-d0e8-47ac-a445-083424d4e68e\", \"status_id\": 3, \"status\": \"Accepted\", \"output\": \"async-ok\\n\", \"error\": null, \"compile_output\": null, \"execution_time\": 0.071, \"memory_kb\": 10908, \"runtime_id\": null, \"language_id\": 71, \"created_at\": \"2026",
+      "duration_ms": 3167.3,
       "http_status": 200
     },
     {
       "name": "async_invalid_id",
       "status": "passed",
       "detail": "{\"detail\":\"Submission not found\"}",
-      "duration_ms": 46.2,
+      "duration_ms": 51.2,
       "http_status": 404
     },
     {
       "name": "cross_account_submission_isolation",
       "status": "passed",
       "detail": "{\"detail\":\"Submission not found\"}",
-      "duration_ms": 1839.9,
+      "duration_ms": 3325.9,
       "http_status": 404
     },
     {
       "name": "packages_search_api_key",
       "status": "passed",
       "detail": "{\"items\":[{\"id\":1,\"name\":\"numpy\",\"normalized_name\":\"numpy\",\"summary\":\"Fundamental package for array computing in Python\",\"description\":\"NumPy is the fundamental package for scientific computing with Python.\",\"home_page\":\"https://numpy.org/\",\"approval_status\":\"approved\",\"is_active\":true,\"pypi_project",
-      "duration_ms": 1031.6,
+      "duration_ms": 142.8,
       "http_status": 200
     },
     {
       "name": "api_key_last_used_updated",
       "status": "passed",
-      "detail": "last_used_at=2026-12-21T05:54:56",
-      "duration_ms": 116.7,
+      "detail": "last_used_at=2026-12-21T15:48:18",
+      "duration_ms": 30.8,
       "http_status": 200
     },
     {
       "name": "api_key_revoke_rejected",
       "status": "passed",
       "detail": "{\"detail\":\"API key has been revoked\"}",
-      "duration_ms": 600.4,
+      "duration_ms": 137.2,
       "http_status": 401
     },
     {
       "name": "api_key_expired_rejected",
       "status": "passed",
       "detail": "{\"detail\":\"API key has expired\"}",
-      "duration_ms": 291.0,
+      "duration_ms": 93.0,
       "http_status": 401
     },
     {
       "name": "api_key_rotate",
       "status": "passed",
       "detail": "old=401 new=200",
-      "duration_ms": 819.9,
+      "duration_ms": 198.2,
       "http_status": 200
     },
     {
       "name": "usage_burst_stable",
       "status": "passed",
       "detail": "codes=[200, 200, 200, 200, 200]",
-      "duration_ms": 366.9,
+      "duration_ms": 100.6,
       "http_status": 200
     }
   ]

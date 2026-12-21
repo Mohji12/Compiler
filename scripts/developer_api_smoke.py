@@ -181,11 +181,12 @@ def run_case(report: SmokeReport, name: str, fn) -> None:
 
 
 def pick_lang(langs: list[dict], *needles: str) -> Optional[dict]:
-    lower = [(n.lower(), n) for n in needles]
-    for lang in langs:
-        name = (lang.get("name") or "").lower()
-        for needle, _ in lower:
-            if needle in name and lang.get("available", True):
+    """Prefer earlier needles across the full catalog (avoid matching Python 2 before 3)."""
+    for needle in needles:
+        n = needle.lower()
+        for lang in langs:
+            name = (lang.get("name") or "").lower()
+            if n in name and lang.get("available", True):
                 return lang
     return None
 
@@ -346,7 +347,12 @@ def main() -> int:
                 headers=key_headers,
                 json_body={
                     "language_id": py["id"],
-                    "source_code": "print(input())\nprint(input())\n",
+                    "source_code": (
+                        "import sys\n"
+                        "lines=sys.stdin.read().splitlines()\n"
+                        "print(lines[0])\n"
+                        "print(lines[1])\n"
+                    ),
                     "stdin": "line1\nline2\n",
                     "runtime_id": "python-standard",
                 },
@@ -355,8 +361,18 @@ def main() -> int:
             )
             if r.status_code != 200:
                 return False, r.text[:300], r.status_code
-            out = r.json().get("output") or ""
-            return "line1" in out and "line2" in out, out[:200], r.status_code
+            data = r.json()
+            out = data.get("output") or ""
+            ok = (
+                data.get("status_id") == 3
+                and "line1" in out
+                and "line2" in out
+            )
+            return (
+                ok,
+                f"lang={py.get('name')}#{py.get('id')} status={data.get('status')} out={out!r}",
+                r.status_code,
+            )
 
         run_case(report, "execute_python_stdin_multi", python_stdin)
 
@@ -450,12 +466,65 @@ def main() -> int:
         record(report, "execute_cpp", "skipped", "C++ unavailable")
 
     if java:
-        sync_exec(
-            "execute_java",
-            java["id"],
-            'public class Main{public static void main(String[] a){System.out.println("java-ok");}}\n',
-            "java-ok",
-        )
+        def java_hello():
+            r = cli.request(
+                "POST",
+                "/api/v1/developer/execute",
+                headers=key_headers,
+                json_body={
+                    "language_id": java["id"],
+                    "source_code": (
+                        'public class Main{public static void main(String[] a)'
+                        '{System.out.println("java-ok");}}\n'
+                    ),
+                    "stdin": "",
+                },
+                pace=True,
+                timeout=120,
+            )
+            if r.status_code != 200:
+                return "failed", r.text[:300], r.status_code
+            data = r.json()
+            out = data.get("output") or ""
+            if "java-ok" in out and data.get("status_id") == 3:
+                return "passed", f"status={data.get('status')}", r.status_code
+            # Known local Judge0 resource ceiling (Phase 15.19).
+            # Developer path may rewrite empty compile_output to "Compilation failed".
+            compile_out = (data.get("compile_output") or "").strip()
+            if data.get("status_id") == 6 and not out.strip() and compile_out in (
+                "",
+                "Compilation failed",
+            ):
+                return (
+                    "blocked",
+                    "Judge0 compilation resource limit (no compiler diagnostics)",
+                    r.status_code,
+                )
+            return (
+                "failed",
+                f"status={data.get('status')} out={out!r} compile={compile_out!r}",
+                r.status_code,
+            )
+
+        t0 = time.perf_counter()
+        try:
+            status, detail, http_status = java_hello()
+            record(
+                report,
+                "execute_java",
+                status,
+                detail=detail,
+                duration_ms=(time.perf_counter() - t0) * 1000,
+                http_status=http_status,
+            )
+        except Exception as exc:  # noqa: BLE001
+            record(
+                report,
+                "execute_java",
+                "failed",
+                detail=f"{type(exc).__name__}: {exc}",
+                duration_ms=(time.perf_counter() - t0) * 1000,
+            )
     else:
         record(report, "execute_java", "skipped", "Java unavailable")
 

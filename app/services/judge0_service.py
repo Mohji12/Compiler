@@ -191,7 +191,7 @@ class Judge0Service:
                 raise QueueLimitError("Judge0 queue limit reached")
             elif e.response.status_code >= 500:
                 raise ServiceUnavailableError("Judge0 service unavailable")
-            elif e.response.status_code == 400:
+            elif e.response.status_code in (400, 404, 422):
                 raise InvalidLanguageError("Invalid language ID")
             raise Judge0ServiceError(f"Judge0 error: {e.response.status_code}")
         except httpx.ConnectError as e:

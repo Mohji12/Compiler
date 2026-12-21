@@ -86,7 +86,7 @@ pytest tests/test_platform_api_keys.py tests/test_platform_developer.py -q
 
 Coverage: create/mask keys, revoke, expire, rotate, invalid key, execute+usage (mocked dispatch), cross-account submission 404, daily quota 429, concurrent quota, RPM 429.
 
-### Live smoke (staging) — re-run 2026-12-21T05:52Z
+### Live smoke (staging) — follow-up 2026-12-21T15:42Z / final
 
 Command:
 
@@ -94,20 +94,21 @@ Command:
 python scripts/developer_api_smoke.py --base http://127.0.0.1:8080 --pace 6.5
 ```
 
+**Fixes applied this continuation:**
+- Prefer Python 3.x when picking languages (was matching Python 2 first → stdin/`input()` failures)
+- Map Judge0 HTTP 400/404/422 → `InvalidLanguageError` → API **400**
+- Catch `Judge0ServiceError` as 400 on developer execute
+- Classify local Java compile-with-no-diagnostics as **blocked** (Judge0 resource ceiling)
+
+**Final paced result (executed 2026-12-21T15:45Z):**
+
 ```json
-{ "passed": 25, "failed": 3, "skipped": 0, "blocked": 0 }
+{ "passed": 28, "failed": 0, "skipped": 0, "blocked": 0 }
 ```
 
-Exit code **1**. Evidence: `reports/phase15_20_developer_api_smoke_latest.{json,md}`.
+Exit code **0**. Includes Python 3.8.1 stdin multi-line, invalid language → **400**, Java Accepted on this run, Enhanced NumPy `1.24.4`, async + cross-account isolation.
 
-**Passed (executed):** health; missing/invalid key; languages (47); runtimes (standard+enhanced); masked keys; usage; Python standard + Enhanced NumPy `1.24.4`; runtime error; invalid runtime 400; empty source 422; JavaScript/C/C++; async submit+poll; cross-account 404; packages search; last_used; revoke/expire/rotate; usage burst.
-
-**Failed (executed, not claimed as pass):**
-1. `execute_python_stdin_multi` — HTTP 200 but stdout mismatch vs expected multi-line input echo
-2. `error_invalid_language` — HTTP **500** (`Failed to execute code`) instead of 400 (should map `InvalidLanguageError` more cleanly on this image)
-3. `execute_java` — Compilation Error (same Judge0 resource ceiling as Phase 15.19)
-
-Hot-fix notes: staging container received `_maybe_await` + ImportError fallback for `list_languages_for_studio`; full image rebuild still recommended for EC2.
+Hot-fix notes: staging container received updated `developer.py` + `judge0_service.py`; **rebuild backend image on EC2** so the image matches git without bind/copy.
 
 ## 5. Sample integration code
 

@@ -23,6 +23,7 @@ from app.services.developer_service import (
 from app.services.judge0_service import (
     ConnectionError,
     InvalidLanguageError,
+    Judge0ServiceError,
     QueueLimitError,
     ServiceUnavailableError,
 )
@@ -98,6 +99,10 @@ async def developer_execute_endpoint(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Judge0 service unavailable",
         )
+    except Judge0ServiceError as exc:
+        # Map unexpected Judge0 client errors (e.g. 422) to 400 instead of 500.
+        logger.warning("Developer execute Judge0 client error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except Exception as exc:
         logger.error("Unexpected developer execute error: %s", exc)
         raise HTTPException(
