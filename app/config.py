@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     default_daily_execution_limit: int = Field(default=100)
     default_monthly_execution_limit: int = Field(default=3000)
     default_rate_limit_per_minute: int = Field(default=10)
+    auth_rate_limit_per_minute_ip: int = Field(
+        default=20,
+        description="Max login/register attempts per IP per minute",
+    )
+    auth_rate_limit_per_minute_email: int = Field(
+        default=10,
+        description="Max login/register attempts per email hash per minute",
+    )
     default_daily_intellisense_limit: int = Field(default=2000)
     default_monthly_intellisense_limit: int = Field(default=50000)
     default_intellisense_rate_limit_per_minute: int = Field(default=60)

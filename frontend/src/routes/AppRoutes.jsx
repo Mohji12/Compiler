@@ -17,6 +17,10 @@ const Usage = lazy(() => import('../pages/developer/Usage'))
 const ExecutionLogs = lazy(() => import('../pages/developer/ExecutionLogs'))
 const Documentation = lazy(() => import('../pages/developer/Documentation'))
 const Sdks = lazy(() => import('../pages/developer/Sdks'))
+const EmbedManager = lazy(() => import('../pages/developer/EmbedManager'))
+const Assessments = lazy(() => import('../pages/developer/Assessments'))
+const Embed = lazy(() => import('../pages/Embed'))
+const Exam = lazy(() => import('../pages/Exam'))
 const Playground = lazy(() => import('../pages/developer/Playground'))
 const Billing = lazy(() => import('../pages/developer/Billing'))
 const Settings = lazy(() => import('../pages/developer/Settings'))
@@ -51,6 +55,23 @@ function LazyPage({ children }) {
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route
+        path="/embed/:publicId"
+        element={
+          <LazyPage>
+            <Embed />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/exam/:attemptPublicId"
+        element={
+          <LazyPage>
+            <Exam />
+          </LazyPage>
+        }
+      />
+
       <Route element={<PublicRoute />}>
         <Route element={<AuthLayout />}>
           <Route
@@ -135,6 +156,22 @@ export default function AppRoutes() {
             element={
               <LazyPage>
                 <Sdks />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/dashboard/embeds"
+            element={
+              <LazyPage>
+                <EmbedManager />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/dashboard/assessments"
+            element={
+              <LazyPage>
+                <Assessments />
               </LazyPage>
             }
           />

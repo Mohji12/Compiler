@@ -57,13 +57,18 @@ def handle_response(response: httpx.Response) -> Any:
 
 
 def retry_after_seconds(headers: Mapping[str, str], attempt: int) -> float:
+    """Exponential backoff with jitter; honor Retry-After when present."""
+    import random
+
     raw = headers.get("retry-after") or headers.get("Retry-After")
     if raw is not None:
         try:
             return max(float(raw), 0.1)
         except (TypeError, ValueError):
             pass
-    return min(2 ** attempt, 8.0)
+    base = min(2 ** attempt, 8.0)
+    jitter = random.uniform(0.0, min(0.5, base * 0.25))
+    return base + jitter
 
 
 def sleep_backoff(seconds: float) -> None:

@@ -1,10 +1,16 @@
-import { errorFromResponse, PackageInstallError, TimeoutError } from './errors.js'
+import {
+  errorFromResponse,
+  PackageInstallError,
+  TimeoutError,
+  UnsupportedOperationError,
+} from './errors.js'
 import type {
   ClientOptions,
   CompletionResult,
   DefinitionResult,
   DiagnosticsResult,
   ExecuteResult,
+  HealthStatus,
   HoverResult,
   InstallJob,
   IntelliSenseTicket,
@@ -13,6 +19,7 @@ import type {
   PackageVersionsResult,
   Project,
   ProjectList,
+  RuntimeCatalog,
   SignatureResult,
   SubmissionCreated,
   UsageSnapshot,
@@ -20,10 +27,20 @@ import type {
 
 import { CompilerResource } from './compiler.js'
 import { IntelliSenseResource } from './intellisense.js'
-import { normalizeBaseUrl } from './languages.js'
+import { normalizeBaseUrl, normalizeRuntimeId } from './languages.js'
 import { PackagesResource } from './packages.js'
 import { ProjectsResource } from './projects.js'
 import { UsageResource } from './usage.js'
+
+function backoffMs(attempt: number, retryAfterHeader: string | null): number {
+  if (retryAfterHeader) {
+    const n = Number(retryAfterHeader)
+    if (Number.isFinite(n)) return Math.max(n, 0.1) * 1000
+  }
+  const base = Math.min(2 ** attempt, 8) * 1000
+  const jitter = Math.random() * Math.min(500, base * 0.25)
+  return base + jitter
+}
 
 const ENV_KEY = 'BTCCODE_API_KEY'
 
@@ -128,8 +145,9 @@ export class BTCCodeClient {
             attempt < this.maxRetries &&
             (res.status >= 500 || (res.status === 429 && hasRetryAfter))
           if (retryable) {
-            const ra = Number(res.headers.get('retry-after') || Math.min(2 ** attempt, 8))
-            await new Promise((r) => setTimeout(r, (Number.isFinite(ra) ? ra : 1) * 1000))
+            await new Promise((r) =>
+              setTimeout(r, backoffMs(attempt, res.headers.get('retry-after'))),
+            )
             attempt += 1
             continue
           }
@@ -141,6 +159,16 @@ export class BTCCodeClient {
           if (opts.signal?.aborted) throw err
           throw new TimeoutError('Request timed out')
         }
+        const retryNetwork =
+          (method === 'GET' || method === 'HEAD') &&
+          attempt < this.maxRetries &&
+          !(err instanceof TimeoutError) &&
+          !(err && typeof err === 'object' && 'statusCode' in err)
+        if (retryNetwork) {
+          await new Promise((r) => setTimeout(r, backoffMs(attempt, null)))
+          attempt += 1
+          continue
+        }
         throw err
       } finally {
         clearTimeout(timer)
@@ -151,6 +179,14 @@ export class BTCCodeClient {
 
   languages(signal?: AbortSignal) {
     return this.request<Language[]>('GET', '/api/v1/developer/languages', { signal })
+  }
+
+  runtimes(signal?: AbortSignal) {
+    return this.request<RuntimeCatalog>('GET', '/api/v1/developer/runtimes', { signal })
+  }
+
+  health(signal?: AbortSignal) {
+    return this.request<HealthStatus>('GET', '/api/v1/health', { signal })
   }
 
   execute(
@@ -168,7 +204,8 @@ export class BTCCodeClient {
       source_code: input.sourceCode,
       stdin: input.stdin ?? '',
     }
-    if (input.runtimeId) body.runtime_id = input.runtimeId
+    const rid = normalizeRuntimeId(input.runtimeId)
+    if (rid) body.runtime_id = rid
     if (input.projectId != null) body.project_id = input.projectId
     return this.request<ExecuteResult>('POST', '/api/v1/developer/execute', {
       body,
@@ -177,15 +214,25 @@ export class BTCCodeClient {
   }
 
   submit(
-    input: { languageId: number; sourceCode: string; stdin?: string },
+    input: {
+      languageId: number
+      sourceCode: string
+      stdin?: string
+      runtimeId?: string
+      projectId?: number
+    },
     signal?: AbortSignal,
   ) {
+    const body: Record<string, unknown> = {
+      language_id: input.languageId,
+      source_code: input.sourceCode,
+      stdin: input.stdin ?? '',
+    }
+    const rid = normalizeRuntimeId(input.runtimeId)
+    if (rid) body.runtime_id = rid
+    if (input.projectId != null) body.project_id = input.projectId
     return this.request<SubmissionCreated>('POST', '/api/v1/developer/submissions', {
-      body: {
-        language_id: input.languageId,
-        source_code: input.sourceCode,
-        stdin: input.stdin ?? '',
-      },
+      body,
       signal,
     })
   }
@@ -213,6 +260,36 @@ export class BTCCodeClient {
       }
       await new Promise((r) => setTimeout(r, poll))
     }
+  }
+
+  /**
+   * High-level run helper. Uses synchronous /execute by default (no duplicate charge).
+   * Pass wait:false to create an async submission instead.
+   */
+  async run(
+    input: {
+      language?: string | number
+      languageId?: number
+      sourceCode: string
+      stdin?: string
+      runtimeId?: string
+      projectId?: number
+      wait?: boolean
+      timeoutMs?: number
+      pollIntervalMs?: number
+    },
+    signal?: AbortSignal,
+  ): Promise<ExecuteResult | SubmissionCreated> {
+    if (input.wait === false) {
+      return this.compiler.submit(input, signal)
+    }
+    return this.compiler.execute(input, signal)
+  }
+
+  cancelSubmission(submissionId: string): never {
+    throw new UnsupportedOperationError(
+      `Execution cancellation is not supported by the current developer API. Submission ${submissionId} cannot be cancelled via SDK.`,
+    )
   }
 
   usage(signal?: AbortSignal) {

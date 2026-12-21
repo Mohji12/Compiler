@@ -17,10 +17,31 @@ export class UnauthorizedError extends BTCCodeError {
   }
 }
 
+export class ExpiredKeyError extends UnauthorizedError {
+  constructor(message: string, opts: { statusCode?: number; payload?: unknown } = {}) {
+    super(message, opts)
+    this.name = 'ExpiredKeyError'
+  }
+}
+
+export class RevokedKeyError extends UnauthorizedError {
+  constructor(message: string, opts: { statusCode?: number; payload?: unknown } = {}) {
+    super(message, opts)
+    this.name = 'RevokedKeyError'
+  }
+}
+
 export class ForbiddenError extends BTCCodeError {
   constructor(message: string, opts: { statusCode?: number; payload?: unknown } = {}) {
     super(message, opts)
     this.name = 'ForbiddenError'
+  }
+}
+
+export class UnsupportedOperationError extends BTCCodeError {
+  constructor(message: string, opts: { statusCode?: number; payload?: unknown } = {}) {
+    super(message, opts)
+    this.name = 'UnsupportedOperationError'
   }
 }
 
@@ -107,7 +128,16 @@ export function errorFromResponse(
   const retryRaw = headers.get('retry-after')
   const retryAfter = retryRaw ? Number(retryRaw) : undefined
 
-  if (status === 401) return new UnauthorizedError(detail, { statusCode: status, payload })
+  if (status === 401) {
+    const lower = detail.toLowerCase()
+    if (lower.includes('expired')) {
+      return new ExpiredKeyError(detail, { statusCode: status, payload })
+    }
+    if (lower.includes('revoked')) {
+      return new RevokedKeyError(detail, { statusCode: status, payload })
+    }
+    return new UnauthorizedError(detail, { statusCode: status, payload })
+  }
   if (status === 403) return new ForbiddenError(detail, { statusCode: status, payload })
   if (status === 400 || status === 422)
     return new ValidationError(detail, { statusCode: status, payload })

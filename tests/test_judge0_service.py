@@ -290,6 +290,7 @@ class TestJudge0Service:
     async def test_check_health_success(self, judge0_service, mock_judge0_languages):
         """Test successful health check."""
         mock_response = MagicMock()
+        mock_response.status_code = 200
         mock_response.json.return_value = mock_judge0_languages
         mock_response.raise_for_status = MagicMock()
 

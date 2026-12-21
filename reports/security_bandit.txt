@@ -1,0 +1,41 @@
+Run started:2026-12-21 22:17:52.150010+00:00
+
+Test results:
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b108_hardcoded_tmp_directory.html
+   Location: app\services\package_service.py:896:59
+895	
+896	    heartbeat = Path(os.getenv("PACKAGE_WORKER_HEARTBEAT", "/tmp/pkg/worker.heartbeat"))
+897	    # When running inside the API container, the worker heartbeat is not shared —
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b108_hardcoded_tmp_directory.html
+   Location: app\workers\package_analysis_worker.py:35:55
+34	
+35	HEARTBEAT = Path(os.getenv("PACKAGE_WORKER_HEARTBEAT", "/tmp/worker.heartbeat"))
+36	POLL_SECONDS = int(os.getenv("PACKAGE_WORKER_POLL_SECONDS", "15"))
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 9289
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 15
+		Medium: 2
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 5
+		High: 12
+Files skipped (0):

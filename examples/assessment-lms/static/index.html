@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LMS Assessment Launch</title>
+    <style>
+      body { font-family: Georgia, serif; margin: 2rem; background: #f7f3ea; color: #1c1917; }
+      a.button { display: inline-block; margin-top: 1rem; padding: 0.75rem 1.25rem; background: #1e3a5f; color: #fff; text-decoration: none; }
+      #err { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <h1>University LMS · Coding Lab</h1>
+    <p>Session tokens are minted by this LMS backend — the browser never sees the API key.</p>
+    <p id="status">Preparing exam session…</p>
+    <p id="err"></p>
+    <a class="button" id="go" href="#" style="display:none">Open examination</a>
+    <script>
+      fetch('/api/exam-session', { method: 'POST' })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.detail) throw new Error(JSON.stringify(data.detail))
+          const url = `${data.exam_url}#session=${encodeURIComponent(data.session_token)}`
+          const a = document.getElementById('go')
+          a.href = url
+          a.style.display = 'inline-block'
+          document.getElementById('status').textContent = 'Ready — open the examination in a new tab'
+        })
+        .catch((err) => {
+          document.getElementById('err').textContent = String(err)
+        })
+    </script>
+  </body>
+</html>

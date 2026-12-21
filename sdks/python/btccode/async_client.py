@@ -18,10 +18,13 @@ from btccode._http import (
     retry_after_seconds,
     should_retry,
 )
+from btccode.compiler import _normalize_runtime_id
+from btccode.config import resolve_language_id
 from btccode.errors import (
     LanguageServerUnavailableError,
     PackageInstallError,
     TimeoutError as SDKTimeoutError,
+    UnsupportedOperationError,
 )
 
 
@@ -37,6 +40,7 @@ class AsyncBTCCode:
         connect_timeout: float = 10.0,
         max_retries: int = 2,
         transport: Optional[httpx.AsyncBaseTransport] = None,
+        verify: bool = True,
     ) -> None:
         self._cfg = RequestConfig(
             base_url=resolve_base_url(base_url),
@@ -45,10 +49,12 @@ class AsyncBTCCode:
             connect_timeout=connect_timeout,
             max_retries=max_retries,
         )
+        # TLS verification is enabled by default (verify=True).
         self._client = httpx.AsyncClient(
             timeout=self._cfg.httpx_timeout(),
             transport=transport,
             headers=self._cfg.headers(),
+            verify=verify,
         )
 
     @property
@@ -121,24 +127,63 @@ class AsyncBTCCode:
         data = await self._request("GET", "/api/v1/developer/languages")
         return [models.Language.model_validate(i) for i in data]
 
+    async def runtimes(self) -> models.RuntimeCatalog:
+        data = await self._request("GET", "/api/v1/developer/runtimes")
+        if isinstance(data, list):
+            return models.RuntimeCatalog(
+                items=[models.RuntimeProfile.model_validate(i) for i in data]
+            )
+        return models.RuntimeCatalog.model_validate(data)
+
+    async def health(self) -> models.HealthStatus:
+        return models.HealthStatus.model_validate(await self._request("GET", "/api/v1/health"))
+
     async def execute(
-        self, *, language_id: int, source_code: str, stdin: str = ""
+        self,
+        *,
+        source_code: str,
+        stdin: str = "",
+        language: str | int | None = None,
+        language_id: int | None = None,
+        runtime_id: str | None = None,
+        project_id: int | None = None,
     ) -> models.ExecuteResult:
-        data = await self._request(
-            "POST",
-            "/api/v1/developer/execute",
-            json={"language_id": language_id, "source_code": source_code, "stdin": stdin},
-        )
+        lid = resolve_language_id(language, language_id)
+        payload: dict[str, Any] = {
+            "language_id": lid,
+            "source_code": source_code,
+            "stdin": stdin,
+        }
+        rid = _normalize_runtime_id(runtime_id)
+        if rid:
+            payload["runtime_id"] = rid
+        if project_id is not None:
+            payload["project_id"] = project_id
+        data = await self._request("POST", "/api/v1/developer/execute", json=payload)
         return models.ExecuteResult.model_validate(data)
 
     async def submit(
-        self, *, language_id: int, source_code: str, stdin: str = ""
+        self,
+        *,
+        source_code: str,
+        stdin: str = "",
+        language: str | int | None = None,
+        language_id: int | None = None,
+        runtime_id: str | None = None,
+        project_id: int | None = None,
     ) -> models.SubmissionCreated:
-        data = await self._request(
-            "POST",
-            "/api/v1/developer/submissions",
-            json={"language_id": language_id, "source_code": source_code, "stdin": stdin},
-        )
+        lid = resolve_language_id(language, language_id)
+        payload: dict[str, Any] = {
+            "language_id": lid,
+            "source_code": source_code,
+            "stdin": stdin,
+        }
+        rid = _normalize_runtime_id(runtime_id)
+        if rid:
+            payload["runtime_id"] = rid
+        if project_id is not None:
+            payload["project_id"] = project_id
+        data = await self._request("POST", "/api/v1/developer/submissions", json=payload)
         return models.SubmissionCreated.model_validate(data)
 
     async def get_submission(self, submission_id: str) -> models.ExecuteResult:
@@ -164,10 +209,51 @@ class AsyncBTCCode:
                 )
             await asyncio.sleep(poll_interval)
 
+    async def run(
+        self,
+        *,
+        source_code: str,
+        language: str | int | None = None,
+        language_id: int | None = None,
+        stdin: str = "",
+        runtime_id: str | None = None,
+        project_id: int | None = None,
+        wait: bool = True,
+        timeout: float = 60.0,
+        poll_interval: float = 1.0,
+    ) -> models.ExecuteResult | models.SubmissionCreated:
+        if not wait:
+            return await self.submit(
+                source_code=source_code,
+                stdin=stdin,
+                language=language,
+                language_id=language_id,
+                runtime_id=runtime_id,
+                project_id=project_id,
+            )
+        _ = timeout, poll_interval
+        return await self.execute(
+            source_code=source_code,
+            stdin=stdin,
+            language=language,
+            language_id=language_id,
+            runtime_id=runtime_id,
+            project_id=project_id,
+        )
+
+    async def cancel_submission(self, submission_id: str) -> None:
+        raise UnsupportedOperationError(
+            "Execution cancellation is not supported by the current developer API. "
+            f"Submission {submission_id} cannot be cancelled via SDK."
+        )
+
     async def usage(self) -> models.UsageSnapshot:
         return models.UsageSnapshot.model_validate(
             await self._request("GET", "/api/v1/developer/usage")
         )
+
+    async def get_usage(self) -> models.UsageSnapshot:
+        return await self.usage()
 
     async def quota(self) -> models.UsageSnapshot:
         return models.UsageSnapshot.model_validate(
@@ -276,3 +362,6 @@ class AsyncBTCCode:
                 "POST", "/api/v1/intellisense/ticket", json={"project_id": project_id}
             )
         )
+
+    async def intellisense_status(self) -> dict[str, Any]:
+        return await self._request("GET", "/api/v1/intellisense/status")

@@ -16,6 +16,8 @@ LANGUAGE_ALIASES: dict[str, int] = {
     "python": 71,
     "python3": 71,
     "py": 71,
+    "python-enhanced": 71,
+    "enhanced-python": 71,
     "javascript": 63,
     "js": 63,
     "node": 63,
@@ -25,9 +27,25 @@ LANGUAGE_ALIASES: dict[str, int] = {
     "c": 50,
     "cpp": 54,
     "c++": 54,
+    "csharp": 51,
+    "c#": 51,
+    "cs": 51,
     "go": 60,
+    "golang": 60,
     "rust": 73,
     "php": 68,
+    "ruby": 72,
+    "rb": 72,
+}
+
+# Runtime id aliases for Enhanced Python (Judge0 language_id stays 71).
+RUNTIME_ALIASES: dict[str, str] = {
+    "python-enhanced": "python-enhanced",
+    "enhanced-python": "python-enhanced",
+    "enhanced": "python-enhanced",
+    "python-standard": "python-standard",
+    "standard": "python-standard",
+    "judge0": "python-standard",
 }
 
 

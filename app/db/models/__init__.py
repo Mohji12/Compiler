@@ -3,6 +3,22 @@
 from app.db.models.api_key import ApiKey
 from app.db.models.audit import AuditLog
 from app.db.models.client import Client, ClientMember, ClientRole
+from app.db.models.assessment import (
+    Assessment,
+    AssessmentActivityLog,
+    AssessmentAssignment,
+    AssessmentAttempt,
+    AssessmentCodeDraft,
+    AssessmentQuestion,
+    AssessmentQuestionLink,
+    AssessmentQuestionVersion,
+    AssessmentSubmission,
+    AssessmentTestCase,
+    AssessmentTestResult,
+    AssessmentWebhookDelivery,
+    AssessmentWebhookEndpoint,
+)
+from app.db.models.embed import EmbedAllowedOrigin, EmbedConfiguration, EmbedSession
 from app.db.models.packages import (
     InstallJobStatus,
     Package,
@@ -26,6 +42,22 @@ __all__ = [
     "ClientMember",
     "ClientRole",
     "ApiKey",
+    "EmbedConfiguration",
+    "EmbedAllowedOrigin",
+    "EmbedSession",
+    "Assessment",
+    "AssessmentQuestion",
+    "AssessmentQuestionVersion",
+    "AssessmentTestCase",
+    "AssessmentQuestionLink",
+    "AssessmentAssignment",
+    "AssessmentAttempt",
+    "AssessmentCodeDraft",
+    "AssessmentSubmission",
+    "AssessmentTestResult",
+    "AssessmentActivityLog",
+    "AssessmentWebhookEndpoint",
+    "AssessmentWebhookDelivery",
     "CodeSubmission",
     "ExecutionLog",
     "ApiUsageCounter",

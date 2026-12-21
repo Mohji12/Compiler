@@ -1,0 +1,18 @@
+{
+  "title": "btcCode Studio Overview (placeholder)",
+  "description": "Wire to Prometheus once /metrics exporters are enabled. Do not expose publicly. No API keys or source code in panels.",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "type": "text",
+      "title": "Setup",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "### btcCode monitoring\n\n- Scrape health endpoints via `monitoring/prometheus/prometheus.yml`.\n- Prefer CloudWatch or private Prometheus in VPC.\n- Add app `/metrics` only behind auth.\n- Panels to add after exporters exist: API RPS, latency, HTTP errors, queue depth, CPU/RAM, DB connections, Redis, active LSP sessions."
+      }
+    }
+  ]
+}

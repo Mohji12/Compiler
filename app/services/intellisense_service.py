@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Client, User
 from app.logger import logger
 from app.services import lsp_service
+from app.services.package_service import _get_owned_project
 from app.services.usage_service import reserve_feature_quota
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -161,6 +162,7 @@ async def _collect_diagnostics(
 
 
 async def _with_document(
+    db: Session,
     user: User,
     payload: dict[str, Any],
 ) -> AsyncIterator[tuple[lsp_service.LspSession, lsp_service.LspFrameReader, str]]:
@@ -170,6 +172,9 @@ async def _with_document(
     source_code = payload["source_code"]
     if len(source_code.encode("utf-8")) > lsp_service.MAX_DOCUMENT_BYTES:
         raise HTTPException(status_code=413, detail="Source code exceeds maximum document size")
+
+    # Enforce project ownership on REST IntelliSense (same gate as LSP tickets).
+    _get_owned_project(db, user=user, project_id=int(payload["project_id"]))
 
     session = await lsp_service.start_session(user_id=user.id, project_id=payload["project_id"])
     reader = lsp_service.LspFrameReader(session.process.stdout)
@@ -234,7 +239,7 @@ async def completions(
     _charge(db, client, "intellisense")
     items: list[dict[str, Any]] = []
     incomplete = False
-    async for session, reader, uri in _with_document(user, payload):
+    async for session, reader, uri in _with_document(db, user, payload):
         result = await _rpc(
             session,
             reader,
@@ -271,7 +276,7 @@ async def hover(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     _charge(db, client, "intellisense")
-    async for session, reader, uri in _with_document(user, payload):
+    async for session, reader, uri in _with_document(db, user, payload):
         result = await _rpc(
             session,
             reader,
@@ -298,7 +303,7 @@ async def signature_help(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     _charge(db, client, "intellisense")
-    async for session, reader, uri in _with_document(user, payload):
+    async for session, reader, uri in _with_document(db, user, payload):
         result = await _rpc(
             session,
             reader,
@@ -345,7 +350,7 @@ async def diagnostics(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     _charge(db, client, "intellisense")
-    async for session, reader, uri in _with_document(user, payload):
+    async for session, reader, uri in _with_document(db, user, payload):
         raw = await _collect_diagnostics(reader, uri=uri, timeout=4.0)
         items = []
         for d in raw:
@@ -377,7 +382,7 @@ async def definition(
 ) -> dict[str, Any]:
     _charge(db, client, "intellisense")
     workspace = lsp_service.workspace_for(user.id, payload["project_id"])
-    async for session, reader, uri in _with_document(user, payload):
+    async for session, reader, uri in _with_document(db, user, payload):
         result = await _rpc(
             session,
             reader,

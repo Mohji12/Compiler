@@ -65,9 +65,11 @@ export class PyrightLspSession {
     this.handlers.set(method, handler)
   }
 
-  async connect({ projectId }) {
+  async connect({ projectId, ticketProvider } = {}) {
     this.setStatus('connecting')
-    const ticketInfo = await createLspTicket(projectId)
+    const ticketInfo = ticketProvider
+      ? await ticketProvider()
+      : await createLspTicket(projectId)
     if (!ticketInfo.pyright_available) {
       this.setStatus('unavailable')
       throw new Error('Pyright language server is not installed on the server')

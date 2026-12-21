@@ -20,8 +20,10 @@ from btccode._http import (
 from btccode.compiler import CompilerAPI
 from btccode.config import load_config
 from btccode.intellisense import IntelliSenseAPI
+from btccode.languages import LanguagesAPI
 from btccode.packages import PackagesAPI
 from btccode.projects import ProjectsAPI
+from btccode.runtimes import RuntimesAPI
 from btccode.usage import UsageAPI
 
 
@@ -50,6 +52,7 @@ class BTCCode:
         connect_timeout: float = 10.0,
         max_retries: int = 2,
         transport: Optional[httpx.BaseTransport] = None,
+        verify: bool = True,
     ) -> None:
         cfg = load_config(
             api_key=api_key,
@@ -65,16 +68,22 @@ class BTCCode:
             connect_timeout=cfg.connect_timeout,
             max_retries=cfg.max_retries,
         )
+        # TLS verification enabled by default; do not disable in production.
         self._client = httpx.Client(
             timeout=self._cfg.httpx_timeout(),
             transport=transport,
             headers=self._cfg.headers(),
+            verify=verify,
         )
         self.compiler = CompilerAPI(self._request)
+        self.languages_api = LanguagesAPI(self._request)
+        self.runtimes_api = RuntimesAPI(self._request)
         self.packages = PackagesAPI(self._request)
         self.projects = ProjectsAPI(self._request)
         self.intellisense = IntelliSenseAPI(self._request)
-        self.usage = UsageAPI(self._request)
+        self.usage_api = UsageAPI(self._request)
+        # Backward-compatible attribute used as `client.usage.get()`
+        self.usage = self.usage_api
 
     @property
     def base_url(self) -> str:
@@ -144,7 +153,14 @@ class BTCCode:
 
     # ---- Flat shortcuts (backward compatible) ----
     def languages(self) -> list[models.Language]:
-        return self.compiler.languages()
+        return self.languages_api.list()
+
+    def runtimes(self) -> models.RuntimeCatalog:
+        return self.runtimes_api.list()
+
+    def health(self) -> models.HealthStatus:
+        data = self._request("GET", "/api/v1/health")
+        return models.HealthStatus.model_validate(data)
 
     def execute(self, **kwargs: Any) -> models.ExecuteResult:
         # Accept legacy language_id= and new language=
@@ -153,6 +169,8 @@ class BTCCode:
                 source_code=kwargs["source_code"],
                 stdin=kwargs.get("stdin", ""),
                 language_id=kwargs["language_id"],
+                runtime_id=kwargs.get("runtime_id"),
+                project_id=kwargs.get("project_id"),
             )
         return self.compiler.execute(**kwargs)
 
@@ -162,6 +180,8 @@ class BTCCode:
                 source_code=kwargs["source_code"],
                 stdin=kwargs.get("stdin", ""),
                 language_id=kwargs["language_id"],
+                runtime_id=kwargs.get("runtime_id"),
+                project_id=kwargs.get("project_id"),
             )
         return self.compiler.submit(**kwargs)
 
@@ -170,6 +190,12 @@ class BTCCode:
 
     def wait_for_submission(self, submission_id: str, **kwargs: Any) -> models.ExecuteResult:
         return self.compiler.wait_for_submission(submission_id, **kwargs)
+
+    def run(self, **kwargs: Any) -> models.ExecuteResult | models.SubmissionCreated:
+        return self.compiler.run(**kwargs)
+
+    def cancel_submission(self, submission_id: str) -> None:
+        return self.compiler.cancel_submission(submission_id)
 
     def search_packages(self, query: Optional[str] = None) -> models.PackageSearchResult:
         return self.packages.search(query)
@@ -226,7 +252,11 @@ class BTCCode:
         return self.intellisense.status()
 
     def get_usage(self) -> models.UsageSnapshot:
-        return self.usage.get()
+        return self.usage_api.get()
+
+    def usage_snapshot(self) -> models.UsageSnapshot:
+        """Alias for get_usage (avoids clash with UsageAPI attribute)."""
+        return self.get_usage()
 
     def quota(self) -> models.UsageSnapshot:
-        return self.usage.quota()
+        return self.usage_api.quota()

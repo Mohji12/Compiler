@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.rate_limit import rate_limiter
 from app.main import app
 
 client = TestClient(app)
@@ -12,6 +13,13 @@ client = TestClient(app)
 
 def _email() -> str:
     return f"user_{uuid4().hex[:10]}@example.com"
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
 
 
 def test_register_login_and_profile():
@@ -65,14 +73,19 @@ def test_invalid_login_rejected():
 
 def test_deactivate_account_blocks_login():
     email = _email()
-    client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "Password123!"},
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": "Password123!"},
+        ).status_code
+        == 201
     )
-    token = client.post(
+    login_ok = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "Password123!"},
-    ).json()["access_token"]
+    )
+    assert login_ok.status_code == 200, login_ok.text
+    token = login_ok.json()["access_token"]
 
     deactivate = client.patch(
         "/api/v1/auth/me/activation",
@@ -86,4 +99,4 @@ def test_deactivate_account_blocks_login():
         "/api/v1/auth/login",
         json={"email": email, "password": "Password123!"},
     )
-    assert login.status_code == 403
+    assert login.status_code == 403, login.text

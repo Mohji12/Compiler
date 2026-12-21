@@ -1,0 +1,35 @@
+# Private Prometheus scrape config for btcCode Studio (opt-in).
+# Do not expose Prometheus publicly. Bind to localhost / private VPC only.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: btccode-backend-health
+    metrics_path: /api/v1/health/live
+    scheme: http
+    static_configs:
+      - targets: ["backend:8000"]
+        labels:
+          service: backend
+
+  - job_name: btccode-enhanced-health
+    metrics_path: /health
+    static_configs:
+      - targets: ["enhanced-python:8081"]
+        labels:
+          service: enhanced-python
+
+  - job_name: btccode-language-server
+    metrics_path: /health/live
+    static_configs:
+      - targets: ["language-server:3001"]
+        labels:
+          service: language-server
+
+  # Optional: enable when /metrics exporter is deployed behind auth
+  # - job_name: btccode-backend-metrics
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["backend:8000"]

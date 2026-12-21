@@ -1,0 +1,1726 @@
+{
+  "phase": "15.19",
+  "started_at": "2026-12-20T20:47:12.575333+00:00",
+  "api_base": "http://127.0.0.1:8080",
+  "health": {
+    "status_code": 200,
+    "body": {
+      "backend_status": "healthy",
+      "judge0_status": "healthy",
+      "languages_count": 47
+    }
+  },
+  "runtimes": {
+    "items": [
+      {
+        "id": "python-standard",
+        "name": "Python Standard",
+        "description": "Judge0 language 71 (Python 3.8.1). Stdlib only; no third-party packages.",
+        "python_version": "3.8.1",
+        "judge0_language_id": 71,
+        "supports_packages": false,
+        "cpu_time_limit_seconds": 5,
+        "wall_time_limit_seconds": 10,
+        "memory_limit_kb": 256000,
+        "max_processes": 64,
+        "max_output_bytes": 65536,
+        "available": true,
+        "packages": {}
+      },
+      {
+        "id": "python-enhanced",
+        "name": "Python Enhanced",
+        "description": "Isolated executor with a fixed, security-reviewed package set. Trusted local testing only until production isolation review completes.",
+        "python_version": "3.11.11",
+        "judge0_language_id": null,
+        "supports_packages": true,
+        "cpu_time_limit_seconds": 5,
+        "wall_time_limit_seconds": 15,
+        "memory_limit_kb": 512000,
+        "max_processes": 32,
+        "max_output_bytes": 65536,
+        "available": true,
+        "packages": {
+          "numpy": "1.24.4",
+          "pandas": "2.0.3",
+          "scipy": "1.10.1",
+          "matplotlib": "3.7.5",
+          "scikit-learn": "1.3.2",
+          "seaborn": "0.13.2",
+          "sympy": "1.12",
+          "biopython": "1.83",
+          "pillow": "10.2.0",
+          "requests": "2.31.0"
+        }
+      }
+    ],
+    "default_runtime_id": "python-standard",
+    "enhanced_execution_enabled": true,
+    "notes": [
+      "Python Standard uses Judge0 language 71 (no third-party packages).",
+      "Python Enhanced uses the isolated executor with a fixed approved package set.",
+      "Locking a package updates the project manifest; analysis pip installs into .analysis-venv.",
+      "Execution availability requires Enhanced runtime enabled and a matching baked version.",
+      "Arbitrary URLs, git repos, custom indexes and shell installs are rejected.",
+      "Enhanced runtime is for trusted local/staging until production isolation review."
+    ]
+  },
+  "languages": [
+    {
+      "id": 45,
+      "name": "Assembly (NASM 2.14.02)"
+    },
+    {
+      "id": 46,
+      "name": "Bash (5.0.0)"
+    },
+    {
+      "id": 47,
+      "name": "Basic (FBC 1.07.1)"
+    },
+    {
+      "id": 75,
+      "name": "C (Clang 7.0.1)"
+    },
+    {
+      "id": 76,
+      "name": "C++ (Clang 7.0.1)"
+    },
+    {
+      "id": 48,
+      "name": "C (GCC 7.4.0)"
+    },
+    {
+      "id": 52,
+      "name": "C++ (GCC 7.4.0)"
+    },
+    {
+      "id": 49,
+      "name": "C (GCC 8.3.0)"
+    },
+    {
+      "id": 53,
+      "name": "C++ (GCC 8.3.0)"
+    },
+    {
+      "id": 50,
+      "name": "C (GCC 9.2.0)"
+    },
+    {
+      "id": 54,
+      "name": "C++ (GCC 9.2.0)"
+    },
+    {
+      "id": 86,
+      "name": "Clojure (1.10.1)"
+    },
+    {
+      "id": 51,
+      "name": "C# (Mono 6.6.0.161)"
+    },
+    {
+      "id": 77,
+      "name": "COBOL (GnuCOBOL 2.2)"
+    },
+    {
+      "id": 55,
+      "name": "Common Lisp (SBCL 2.0.0)"
+    },
+    {
+      "id": 56,
+      "name": "D (DMD 2.089.1)"
+    },
+    {
+      "id": 57,
+      "name": "Elixir (1.9.4)"
+    },
+    {
+      "id": 58,
+      "name": "Erlang (OTP 22.2)"
+    },
+    {
+      "id": 44,
+      "name": "Executable"
+    },
+    {
+      "id": 87,
+      "name": "F# (.NET Core SDK 3.1.202)"
+    },
+    {
+      "id": 59,
+      "name": "Fortran (GFortran 9.2.0)"
+    },
+    {
+      "id": 60,
+      "name": "Go (1.13.5)"
+    },
+    {
+      "id": 88,
+      "name": "Groovy (3.0.3)"
+    },
+    {
+      "id": 61,
+      "name": "Haskell (GHC 8.8.1)"
+    },
+    {
+      "id": 62,
+      "name": "Java (OpenJDK 13.0.1)"
+    },
+    {
+      "id": 63,
+      "name": "JavaScript (Node.js 12.14.0)"
+    },
+    {
+      "id": 78,
+      "name": "Kotlin (1.3.70)"
+    },
+    {
+      "id": 64,
+      "name": "Lua (5.3.5)"
+    },
+    {
+      "id": 89,
+      "name": "Multi-file program"
+    },
+    {
+      "id": 79,
+      "name": "Objective-C (Clang 7.0.1)"
+    },
+    {
+      "id": 65,
+      "name": "OCaml (4.09.0)"
+    },
+    {
+      "id": 66,
+      "name": "Octave (5.1.0)"
+    },
+    {
+      "id": 67,
+      "name": "Pascal (FPC 3.0.4)"
+    },
+    {
+      "id": 85,
+      "name": "Perl (5.28.1)"
+    },
+    {
+      "id": 68,
+      "name": "PHP (7.4.1)"
+    },
+    {
+      "id": 43,
+      "name": "Plain Text"
+    },
+    {
+      "id": 69,
+      "name": "Prolog (GNU Prolog 1.4.5)"
+    },
+    {
+      "id": 70,
+      "name": "Python (2.7.17)"
+    },
+    {
+      "id": 71,
+      "name": "Python (3.8.1)"
+    },
+    {
+      "id": 80,
+      "name": "R (4.0.0)"
+    },
+    {
+      "id": 72,
+      "name": "Ruby (2.7.0)"
+    },
+    {
+      "id": 73,
+      "name": "Rust (1.40.0)"
+    },
+    {
+      "id": 81,
+      "name": "Scala (2.13.2)"
+    },
+    {
+      "id": 82,
+      "name": "SQL (SQLite 3.27.2)"
+    },
+    {
+      "id": 83,
+      "name": "Swift (5.2.3)"
+    },
+    {
+      "id": 74,
+      "name": "TypeScript (3.7.4)"
+    },
+    {
+      "id": 84,
+      "name": "Visual Basic.Net (vbnc 0.0.0.5943)"
+    }
+  ],
+  "unavailable_languages": [],
+  "unsupported_requested_families": [],
+  "results": [
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_language",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 795.5116000084672,
+      "detail": {
+        "http_status": 500,
+        "body": "{\"detail\":\"Failed to execute code\"}"
+      }
+    },
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_runtime",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 49.75689999992028,
+      "detail": {
+        "http_status": 400,
+        "body": "{\"detail\":\"Unknown runtime_id: python-does-not-exist\"}"
+      }
+    },
+    {
+      "language_id": null,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "invalid_submission_token",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 155.20870001637377,
+      "detail": {
+        "http_status": 500,
+        "body": "{\"detail\":\"Failed to fetch submission\"}"
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "api",
+      "runtime_id": null,
+      "case": "execute_requires_auth",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 0.0,
+      "detail": {
+        "http_status": 401
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "hello",
+      "outcome": "passed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "Hello from btcCode Studio\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 10697.116199997254,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "0df71611-4b43-45ad-8e6c-3a2205abfc99",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "Hello from btcCode Studio\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.39,
+          "memory_kb": 14704,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "arithmetic",
+      "outcome": "passed",
+      "expected": "30",
+      "actual_output": "30\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 14899.951700004749,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "0a231dd4-e791-4097-90ab-bb84af08ca4c",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "30\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.137,
+          "memory_kb": 3748,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "stdin_single",
+      "outcome": "passed",
+      "expected": "alpha",
+      "actual_output": "alpha\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 5878.295000002254,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "dbcefd23-66bf-4175-b2b6-c512be9d4d9b",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "alpha\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.515,
+          "memory_kb": 4004,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "stdin_multi",
+      "outcome": "passed",
+      "expected": "1020",
+      "actual_output": "1020\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 5108.926799992332,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "c9a8c04d-d1fd-44a6-b381-97d2a3dd62f7",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "1020\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.134,
+          "memory_kb": 4516,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "loop_if",
+      "outcome": "passed",
+      "expected": "6",
+      "actual_output": "6\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 6558.043000026373,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "f50e9ed8-99ca-452f-b530-ef10334bc51b",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "6\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.208,
+          "memory_kb": 3252,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "function",
+      "outcome": "passed",
+      "expected": "42",
+      "actual_output": "42\n",
+      "status_id": 3,
+      "status": "Accepted",
+      "error": "",
+      "duration_ms": 3788.090200017905,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "b5e0fc8b-c9ea-4ff7-904f-0ec6b1a9dfd6",
+          "status_id": 3,
+          "status": "Accepted",
+          "output": "42\n",
+          "error": null,
+          "compile_output": null,
+          "execution_time": 0.1,
+          "memory_kb": 3516,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "syntax_error",
+      "outcome": "passed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "",
+      "duration_ms": 2771.21679999982,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "00a04300-6f03-4eed-820c-a0086957e793",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "  File \"script.py\", line 1\n    def (\n        ^\nSyntaxError: invalid syntax\n",
+          "compile_output": null,
+          "execution_time": 0.06,
+          "memory_kb": 3236,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "runtime_error",
+      "outcome": "failed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": 11,
+      "status": "Executable Compilation Error",
+      "error": "status_id=11 not in [7, 8, 9, 10]; stderr=Traceback (most recent call last):\n  File \"script.py\", line 1, in <module>\n    print(1/0)\nZeroDivisionError: division by zero\n",
+      "duration_ms": 2501.7830999859143,
+      "detail": {
+        "http_status": 200,
+        "body": {
+          "token": "f3a64bca-21d9-4933-8374-51c5a71df508",
+          "status_id": 11,
+          "status": "Executable Compilation Error",
+          "output": "",
+          "error": "Traceback (most recent call last):\n  File \"script.py\", line 1, in <module>\n    print(1/0)\nZeroDivisionError: division by zero\n",
+          "compile_output": null,
+          "execution_time": 0.036,
+          "memory_kb": 3240,
+          "runtime_id": "python-standard"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 29.130699986126274,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "timeout",
+      "outcome": "failed",
+      "expected": "5",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 27.213199995458126,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-enhanced",
+      "case": "all",
+      "outcome": "blocked",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 0.0,
+      "detail": {
+        "reason": "Enhanced unavailable or skipped"
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.985100007848814,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 26.11609999439679,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "failed",
+      "expected": "1020",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.221899988129735,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "failed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.97960001649335,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 75,
+      "language_name": "C (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 22.30240000062622,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.574300004635006,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 20.816000003833324,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "failed",
+      "expected": "1020",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.318399987649173,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "failed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.216000001411885,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 76,
+      "language_name": "C++ (Clang 7.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 24.412599974311888,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.110400004545227,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.669199981261045,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "stdin_multi",
+      "outcome": "failed",
+      "expected": "1020",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 19.205599994165823,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "failed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.490099985385314,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 62,
+      "language_name": "Java (OpenJDK 13.0.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 21.405900013633072,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.116300009656698,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.721099998103455,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "failed",
+      "expected": "alpha",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.515299991937354,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "syntax_error",
+      "outcome": "failed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.1766999932006,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "runtime_error",
+      "outcome": "failed",
+      "expected": "7",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 20.195500022964552,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 63,
+      "language_name": "JavaScript (Node.js 12.14.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 21.239299996523187,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 26.3326000131201,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 27.09270000923425,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 74,
+      "language_name": "TypeScript (3.7.4)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 23.01659999648109,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.167000017361715,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.66859998437576,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 51,
+      "language_name": "C# (Mono 6.6.0.161)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 23.99630000581965,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 25.351199990836903,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.654799988027662,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "failed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 25.80669999588281,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 60,
+      "language_name": "Go (1.13.5)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 23.121100006392226,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.277900017797947,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.311200009426102,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "compile_error",
+      "outcome": "failed",
+      "expected": "6",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 29.52959999674931,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 73,
+      "language_name": "Rust (1.40.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 24.626099999295548,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 33.27250000438653,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 23.10130000114441,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 68,
+      "language_name": "PHP (7.4.1)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 20.584999991115183,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.20500001567416,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 22.263499995460734,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "failed",
+      "expected": "alpha",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 20.639299997128546,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 72,
+      "language_name": "Ruby (2.7.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 19.067299988819286,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 21.701499994378537,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 20.220000005792826,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 78,
+      "language_name": "Kotlin (1.3.70)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 16.707200004020706,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 19.052199990255758,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 19.10540001699701,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 83,
+      "language_name": "Swift (5.2.3)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 18.658699991647154,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 18.485300010070205,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 18.990899989148602,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "stdin_single",
+      "outcome": "failed",
+      "expected": "alpha",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 19.901299994671717,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 46,
+      "language_name": "Bash (5.0.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 16.75420001265593,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 18.18220000131987,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 17.134199995780364,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 80,
+      "language_name": "R (4.0.0)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 16.871400002855808,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "hello",
+      "outcome": "failed",
+      "expected": "Hello from btcCode Studio",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 19.70679999794811,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "arithmetic",
+      "outcome": "failed",
+      "expected": "30",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429: {\"detail\":\"Rate limit exceeded for execution (10 requests per minute)\"}",
+      "duration_ms": 18.50689999992028,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 82,
+      "language_name": "SQL (SQLite 3.27.2)",
+      "runtime_id": null,
+      "case": "empty_source",
+      "outcome": "passed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "",
+      "duration_ms": 17.507100012153387,
+      "detail": {
+        "http_status": 429,
+        "body": {
+          "detail": "Rate limit exceeded for execution (10 requests per minute)"
+        }
+      }
+    },
+    {
+      "language_id": 71,
+      "language_name": "Python (3.8.1)",
+      "runtime_id": "python-standard",
+      "case": "async_submission_poll",
+      "outcome": "failed",
+      "expected": "",
+      "actual_output": "",
+      "status_id": null,
+      "status": "",
+      "error": "HTTP 429",
+      "duration_ms": 25.361400010297075,
+      "detail": {}
+    }
+  ],
+  "summary": {
+    "passed": 27,
+    "failed": 46,
+    "skipped": 0,
+    "unsupported": 0,
+    "blocked": 1
+  },
+  "blockers": [],
+  "finished_at": "2026-12-20T20:48:13.658907+00:00",
+  "judge0_healthy": true,
+  "enhanced_available": false
+}

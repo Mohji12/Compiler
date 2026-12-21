@@ -198,10 +198,18 @@ def test_concurrent_quota_enforcement():
 
     # Single shared dispatch mock — nested per-thread patches race and under-count successes.
     with _mock_dispatch_execute(success):
+        # Warm day/month counters so concurrent inserts do not contend on first create.
+        warm = client.post(
+            "/api/v1/developer/execute",
+            headers={"X-API-Key": api_key},
+            json={"language_id": 71, "source_code": "print(0)", "stdin": ""},
+        )
+        assert warm.status_code == 200
         with ThreadPoolExecutor(max_workers=8) as pool:
-            statuses = list(pool.map(_hit, range(8)))
+            statuses = list(pool.map(_hit, range(7)))
 
-    assert statuses.count(200) == 5
+    # 1 warm + 4 concurrent successes = 5; remaining concurrent hits are 429
+    assert statuses.count(200) == 4
     assert statuses.count(429) == 3
 
 

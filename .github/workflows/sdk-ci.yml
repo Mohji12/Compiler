@@ -1,0 +1,87 @@
+name: SDK CI
+
+on:
+  push:
+    paths:
+      - "sdks/**"
+      - ".github/workflows/sdk-ci.yml"
+  pull_request:
+    paths:
+      - "sdks/**"
+      - ".github/workflows/sdk-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  python-sdk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdks/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install -U pip
+          pip install -e ".[dev]"
+          pip install build
+      - name: Unit tests (mocked)
+        run: pytest tests -q
+      - name: Build artifacts
+        run: python -m build
+      - name: Upload wheel/sdist
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-sdk-dist
+          path: sdks/python/dist/*
+
+  javascript-sdk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdks/javascript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: sdks/javascript/package-lock.json
+      - name: Install + build
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+      - name: Unit tests (mocked)
+        run: npm test
+      - name: Pack tarball
+        run: npm pack
+      - name: Upload npm pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: javascript-sdk-pack
+          path: sdks/javascript/*.tgz
+
+  # Optional live staging — requires repository secrets; never publishes packages.
+  sdk-integration-staging:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python SDK
+        run: pip install -e "sdks/python[dev]"
+      - name: Staging smoke (manual)
+        env:
+          BTCCODE_API_KEY: ${{ secrets.BTCCODE_STAGING_API_KEY }}
+          BTCCODE_BASE_URL: ${{ secrets.BTCCODE_STAGING_BASE_URL }}
+        run: |
+          if [ -z "$BTCCODE_API_KEY" ] || [ -z "$BTCCODE_BASE_URL" ]; then
+            echo "Missing BTCCODE_STAGING_API_KEY or BTCCODE_STAGING_BASE_URL secrets — skipping live run."
+            exit 0
+          fi
+          python scripts/sdk_staging_smoke.py

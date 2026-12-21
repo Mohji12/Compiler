@@ -1,39 +1,38 @@
 #!/usr/bin/env bash
-# MySQL logical backup — credentials via env / defaults file, not argv.
-# Usage:
-#   export MYSQL_PWD='...'   # or use ~/.my.cnf
-#   ./scripts/backup/mysql_backup.sh
+# MySQL backup helper (Phase 16). Run on host with Docker MySQL or against RDS via mysqldump.
+# Never expose backup credentials to Judge0 / Enhanced Python containers.
 set -euo pipefail
 
-BACKUP_ROOT="${BACKUP_ROOT:-./backups/mysql}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+OUT_DIR="${BACKUP_DIR:-${ROOT}/backups/mysql}"
+mkdir -p "${OUT_DIR}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DB_HOST="${DB_HOST:-127.0.0.1}"
-DB_PORT="${DB_PORT:-3306}"
-DB_USER="${DB_USER:-btccode}"
-DB_NAME="${DB_NAME:-btccode_studio_staging}"
+FILE="${OUT_DIR}/btccode-${STAMP}.sql.gz"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 
-mkdir -p "${BACKUP_ROOT}"
-chmod 700 "${BACKUP_ROOT}"
-
-OUT="${BACKUP_ROOT}/${DB_NAME}_${STAMP}.sql.gz"
-echo "[backup] writing ${OUT}"
-
-# Prefer defaults-extra-file if provided
-EXTRA=()
-if [[ -n "${MYSQL_DEFAULTS_FILE:-}" ]]; then
-  EXTRA+=(--defaults-extra-file="${MYSQL_DEFAULTS_FILE}")
+if [[ -n "${MYSQL_CONTAINER:-}" ]]; then
+  docker exec "${MYSQL_CONTAINER}" \
+    mysqldump -uroot -p"${MYSQL_ROOT_PASSWORD:?}" --single-transaction --routines --triggers "${DB_NAME:?}" \
+    | gzip > "${FILE}"
+elif [[ -n "${DB_HOST:-}" ]]; then
+  mysqldump -h"${DB_HOST}" -P"${DB_PORT:-3306}" -u"${DB_USER:?}" -p"${DB_PASSWORD:?}" \
+    --single-transaction --routines --triggers "${DB_NAME:?}" \
+    | gzip > "${FILE}"
+else
+  echo "Set MYSQL_CONTAINER=... or DB_HOST/DB_USER/DB_PASSWORD/DB_NAME" >&2
+  exit 2
 fi
 
-mysqldump "${EXTRA[@]}" \
-  -h "${DB_HOST}" -P "${DB_PORT}" -u "${DB_USER}" \
-  --single-transaction --routines --triggers --hex-blob \
-  --default-character-set=utf8mb4 \
-  "${DB_NAME}" | gzip -c > "${OUT}"
+echo "Wrote ${FILE}"
 
-chmod 600 "${OUT}"
-echo "[backup] complete $(du -h "${OUT}" | awk '{print $1}')"
+# Optional S3 (credentials must not be mounted into compiler containers)
+if [[ -n "${BACKUP_S3_URI:-}" ]]; then
+  aws s3 cp "${FILE}" "${BACKUP_S3_URI%/}/$(basename "${FILE}")" --sse AES256
+  echo "Uploaded to ${BACKUP_S3_URI}"
+fi
 
-# Retention
-find "${BACKUP_ROOT}" -type f -name "${DB_NAME}_*.sql.gz" -mtime "+${RETENTION_DAYS}" -delete || true
-echo "[backup] retention applied (${RETENTION_DAYS} days)"
+# Retention (local)
+find "${OUT_DIR}" -name 'btccode-*.sql.gz' -mtime "+${RETENTION_DAYS}" -delete || true
+
+echo "Restore example:"
+echo "  gunzip -c ${FILE} | docker exec -i \$MYSQL_CONTAINER mysql -uroot -p\$MYSQL_ROOT_PASSWORD \$DB_NAME"

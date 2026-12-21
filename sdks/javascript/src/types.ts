@@ -3,6 +3,32 @@ export interface Language {
   name: string
 }
 
+export interface RuntimeProfile {
+  id?: string
+  name?: string
+  description?: string
+  language_id?: number
+  available?: boolean
+  unavailable_reason?: string | null
+  packages?: Record<string, unknown>
+}
+
+export interface RuntimeCatalog {
+  items: RuntimeProfile[]
+  default_runtime_id?: string | null
+  enhanced_execution_enabled?: boolean
+  judge0_available?: boolean
+  enhanced_available?: boolean
+  notes?: string[]
+  service_message?: string | null
+}
+
+export interface HealthStatus {
+  backend_status?: string
+  judge0_status?: string
+  languages_count?: number
+}
+
 export interface ExecuteRequest {
   language_id: number
   source_code: string

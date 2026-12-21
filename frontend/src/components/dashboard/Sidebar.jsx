@@ -14,6 +14,8 @@ import {
   TerminalSquare,
   FlaskConical,
   AppWindow,
+  Frame,
+  ClipboardList,
   Blocks,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -40,6 +42,8 @@ const SECTIONS = [
     label: 'Developer Tools',
     items: [
       { to: '/dashboard/documentation', label: 'API Documentation', icon: BookOpen },
+      { to: '/dashboard/embeds', label: 'Embed Manager', icon: Frame },
+      { to: '/dashboard/assessments', label: 'Assessments', icon: ClipboardList },
       { to: '/dashboard/integrations', label: 'SDKs & Integrations', icon: Blocks },
       { to: '/dashboard/playground', label: 'API Playground', icon: FlaskConical },
     ],

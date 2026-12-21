@@ -6,6 +6,7 @@ from btccode.exceptions import (
     AuthenticationError,
     BTCCodeError,
     CompilerUnavailableError,
+    ExpiredKeyError,
     ForbiddenError,
     LanguageServerUnavailableError,
     NotFoundError,
@@ -17,9 +18,11 @@ from btccode.exceptions import (
     RateLimitError,
     RequestTimeoutError,
     ResourceNotFoundError,
+    RevokedKeyError,
     TimeoutError,
     UnauthorizedError,
     UnexpectedResponseError,
+    UnsupportedOperationError,
     ValidationError,
 )
 
@@ -29,6 +32,8 @@ __all__ = [
     "BTCCodeError",
     "AuthenticationError",
     "UnauthorizedError",
+    "ExpiredKeyError",
+    "RevokedKeyError",
     "PermissionError",
     "ForbiddenError",
     "ValidationError",
@@ -44,6 +49,7 @@ __all__ = [
     "CompilerUnavailableError",
     "LanguageServerUnavailableError",
     "UnexpectedResponseError",
+    "UnsupportedOperationError",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

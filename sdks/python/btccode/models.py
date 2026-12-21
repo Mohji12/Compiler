@@ -17,10 +17,38 @@ class Language(APIModel):
     name: str
 
 
+class RuntimeProfile(APIModel):
+    id: Optional[str] = None
+    name: Optional[str] = None
+    description: Optional[str] = None
+    language_id: Optional[int] = None
+    available: Optional[bool] = None
+    unavailable_reason: Optional[str] = None
+    packages: Optional[dict[str, Any]] = None
+
+
+class RuntimeCatalog(APIModel):
+    items: List[RuntimeProfile] = []
+    default_runtime_id: Optional[str] = None
+    enhanced_execution_enabled: Optional[bool] = None
+    judge0_available: Optional[bool] = None
+    enhanced_available: Optional[bool] = None
+    notes: List[str] = []
+    service_message: Optional[str] = None
+
+
+class HealthStatus(APIModel):
+    backend_status: Optional[str] = None
+    judge0_status: Optional[str] = None
+    languages_count: Optional[int] = None
+
+
 class ExecuteRequest(APIModel):
     language_id: int = Field(..., ge=1)
     source_code: str = Field(..., min_length=1)
     stdin: str = ""
+    runtime_id: Optional[str] = None
+    project_id: Optional[int] = None
 
 
 class ExecuteResult(APIModel):

@@ -15,6 +15,8 @@ const TITLE_MAP = {
   '/dashboard/executions': ['Dashboard', 'Execution Logs'],
   '/dashboard/documentation': ['Dashboard', 'API Documentation'],
   '/dashboard/sdks': ['Dashboard', 'SDKs & Integrations'],
+  '/dashboard/embeds': ['Dashboard', 'Embed Manager'],
+  '/dashboard/assessments': ['Dashboard', 'Assessments'],
   '/dashboard/integrations': ['Dashboard', 'SDKs & Integrations'],
   '/dashboard/playground': ['Dashboard', 'API Playground'],
   '/dashboard/billing': ['Dashboard', 'Billing & Plans'],

@@ -5,7 +5,7 @@ from typing import List
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.deps import CurrentUser, DbSession
+from app.core.deps import CurrentUser, DbSession, PlatformAuth
 from app.logger import logger
 from app.schemas.execute import (
     ExecuteRequest,
@@ -46,6 +46,8 @@ from app.api.v1.packages import router as packages_router  # noqa: E402
 from app.api.v1.packages import admin_router as admin_packages_router  # noqa: E402
 from app.api.v1.lsp import router as lsp_router  # noqa: E402
 from app.api.v1.intellisense import router as intellisense_router  # noqa: E402
+from app.api.v1.embed import router as embed_router  # noqa: E402
+from app.api.v1.assessments import router as assessments_router  # noqa: E402
 
 router.include_router(auth_router)
 router.include_router(clients_router)
@@ -57,6 +59,8 @@ router.include_router(packages_router)
 router.include_router(admin_packages_router)
 router.include_router(lsp_router)
 router.include_router(intellisense_router)
+router.include_router(embed_router)
+router.include_router(assessments_router)
 
 
 @router.get("/health/live")
@@ -403,22 +407,14 @@ async def submit_code(
 
 
 @router.get("/submissions/{token}", response_model=SubmissionResultResponse)
-async def get_submission(token: str):
+async def get_submission(token: str, _: PlatformAuth):
     """
     Retrieve submission status and execution result.
 
-    Use this endpoint to poll for the result of an asynchronously submitted code.
-    The submission may still be in progress (status: Queued or Processing).
+    Requires studio JWT or developer API key. Unauthenticated token polling is
+    disabled (Phase 15.23) to prevent Judge0 result disclosure via leaked tokens.
 
-    Args:
-        token: Submission token returned by POST /api/v1/submissions
-
-    Returns:
-        Submission result including status, output, errors, execution time, and memory
-
-    Raises:
-        404: Submission not found
-        503: Judge0 service unavailable
+    Prefer client-scoped `/api/v1/developer/submissions/{id}` for external CaaS.
     """
     judge0_service = Judge0Service()
     try:

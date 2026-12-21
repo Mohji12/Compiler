@@ -10,6 +10,7 @@ from app.db.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
     from app.db.models.api_key import ApiKey
+    from app.db.models.embed import EmbedConfiguration
     from app.db.models.submission import CodeSubmission, ExecutionLog
     from app.db.models.subscription import ClientSubscription
     from app.db.models.usage import ApiUsageCounter
@@ -56,6 +57,10 @@ class Client(TimestampMixin, Base):
     execution_logs: Mapped[List["ExecutionLog"]] = relationship(back_populates="client")
     usage_counters: Mapped[List["ApiUsageCounter"]] = relationship(back_populates="client")
     subscriptions: Mapped[List["ClientSubscription"]] = relationship(back_populates="client")
+    embed_configurations: Mapped[List["EmbedConfiguration"]] = relationship(
+        back_populates="client",
+        cascade="all, delete-orphan",
+    )
 
 
 class ClientMember(TimestampMixin, Base):

@@ -2,6 +2,25 @@
 
 **Status:** Preparation only. This guide does **not** provision AWS resources automatically.
 
+## Phase 16 — domain / TLS / launch
+
+| Doc | Purpose |
+|-----|---------|
+| `dns-domain.md` | DNS A/ALIAS records, single-domain URLs |
+| `ssl-https.md` | ACM+ALB (preferred) or Let's Encrypt |
+| `deploy.sh` | Safe deploy (no volume wipe; production needs `CONFIRM_PRODUCTION=yes`) |
+| `launch-stages.md` | Internal → invited → beta → public |
+| `../nginx/https.conf.template` | On-host TLS / ACME stubs |
+
+```bash
+# Safe deploy (staging)
+bash deployment/ec2/deploy.sh staging
+
+# Production (manual confirmation; does not change DNS)
+CONFIRM_PRODUCTION=yes DEPLOY_SHA=<approved> bash deployment/ec2/deploy.sh production
+BASE_URL=https://compiler.xzintix.com BTCCODE_API_KEY=... python scripts/production_smoke.py
+```
+
 ## Deployment models
 
 ### A) Private staging (single EC2)

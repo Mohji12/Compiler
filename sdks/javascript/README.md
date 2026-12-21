@@ -2,6 +2,8 @@
 
 TypeScript/Node SDK for btcCode Studio. **Not published to npm.**
 
+Supports Node.js backends, TypeScript apps, Express, and Next.js **server-side** usage (Node 18+ ESM).
+
 ## Install (local)
 
 ```bash
@@ -26,11 +28,15 @@ const client = new BTCCodeClient({
   baseUrl: process.env.BTCCODE_BASE_URL || 'http://127.0.0.1:8000',
 })
 
-const result = await client.execute({
-  languageId: 71,
+const result = await client.run({
+  language: 'python',
   sourceCode: 'print(1+1)',
+  runtimeId: 'python-enhanced', // optional
 })
-console.log(result.output)
+console.log(result.status, (result as { output?: string }).output)
+
+const runtimes = await client.runtimes()
+const health = await client.health()
 ```
 
 ## Browser-safe usage
@@ -46,12 +52,4 @@ const client = new BTCCodeClient({
 })
 ```
 
-## WebSocket IntelliSense
-
-```ts
-import { BTCCodeClient, openIntelliSenseSocket } from '@btccode/sdk'
-
-const client = new BTCCodeClient({ apiKey: process.env.BTCCODE_API_KEY! })
-const { socket, close } = await openIntelliSenseSocket(client, projectId)
-// send LSP JSON-RPC messages on socket; close() when done
-```
+See `docs/SDK.md`, `docs/SDK_PUBLISHING.md`, and `examples/integrations/`.

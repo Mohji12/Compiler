@@ -1,0 +1,29 @@
+{
+  "commit": "7627ced4585580708f736341e45bd7b1bb822256",
+  "branch": "main (local dirty \u2014 Phases 15.21\u201318 uncommitted)",
+  "environment": "local Windows; API proxy :8080; Judge0 :2358; MySQL localhost",
+  "alembic_head_required": "d6f04a3c1e22",
+  "discovered": 150,
+  "executed": 150,
+  "passed": 150,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_seconds": 109.75,
+  "sdk_python_unit_passed": 12,
+  "sdk_js_unit_passed": 8,
+  "sdk_embed_unit_passed": 2,
+  "live_health": {
+    "proxy_8080_live": true,
+    "judge0_status": "healthy",
+    "languages_count": 47
+  },
+  "production_recommendation": "NO-GO",
+  "recommendation_reasons": [
+    "Phase 15.23 sandbox security approval outstanding for public untrusted execution",
+    "Large uncommitted local change set (Phases 15\u201318) not yet reviewed/pushed",
+    "EC2 live E2E / multi-language / assessment journey not executed in this pass",
+    "Redis provisioned but unused; rate limits remain in-process (multi-worker caveat)",
+    "Password reset / billing checkout / assessment PDF export still missing"
+  ]
+}

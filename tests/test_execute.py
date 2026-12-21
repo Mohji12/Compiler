@@ -45,12 +45,10 @@ class TestExecuteEndpoint:
 
     async def test_get_languages_success(self, client: AsyncClient, mock_judge0_languages):
         """Test successful languages fetch."""
-        with patch("app.api.v1.router.Judge0Service") as MockService:
-            mock_service = MagicMock()
-            mock_service.get_languages = AsyncMock(return_value=mock_judge0_languages)
-            mock_service.close = AsyncMock()
-            MockService.return_value = mock_service
-
+        with patch(
+            "app.api.v1.router.list_languages_for_studio",
+            new=AsyncMock(return_value=mock_judge0_languages),
+        ):
             response = await client.get("/api/v1/languages")
 
         assert response.status_code == 200
@@ -89,21 +87,21 @@ class TestExecuteEndpoint:
         mock_judge0_response_success,
     ):
         """Test successful code execution."""
-        with patch("app.api.v1.router.Judge0Service") as MockService:
-            mock_service = MagicMock()
-            mock_service.execute_code = AsyncMock(return_value={
-                "token": "test-token-123",
-                "status_id": 3,
-                "status": "Accepted",
-                "output": "30\n",
-                "error": None,
-                "compile_output": None,
-                "execution_time": 0.154,
-                "memory_kb": 3430,  # Judge0 memory already in KB
-            })
-            mock_service.close = AsyncMock()
-            MockService.return_value = mock_service
-
+        with patch(
+            "app.api.v1.router.dispatch_execute",
+            new=AsyncMock(
+                return_value={
+                    "token": "test-token-123",
+                    "status_id": 3,
+                    "status": "Accepted",
+                    "output": "30\n",
+                    "error": None,
+                    "compile_output": None,
+                    "execution_time": 0.154,
+                    "memory_kb": 3430,
+                }
+            ),
+        ):
             response = await client.post(
                 "/api/v1/execute",
                 headers=auth_headers,
@@ -127,12 +125,10 @@ class TestExecuteEndpoint:
         """Test code execution with compilation error."""
         from app.services.judge0_service import CompilationError
 
-        with patch("app.api.v1.router.Judge0Service") as MockService:
-            mock_service = MagicMock()
-            mock_service.execute_code = AsyncMock(side_effect=CompilationError("syntax error"))
-            mock_service.close = AsyncMock()
-            MockService.return_value = mock_service
-
+        with patch(
+            "app.api.v1.router.dispatch_execute",
+            new=AsyncMock(side_effect=CompilationError("syntax error")),
+        ):
             response = await client.post(
                 "/api/v1/execute",
                 headers=auth_headers,
@@ -153,12 +149,10 @@ class TestExecuteEndpoint:
         """Test code execution with runtime error."""
         from app.services.judge0_service import RuntimeError
 
-        with patch("app.api.v1.router.Judge0Service") as MockService:
-            mock_service = MagicMock()
-            mock_service.execute_code = AsyncMock(side_effect=RuntimeError("division by zero"))
-            mock_service.close = AsyncMock()
-            MockService.return_value = mock_service
-
+        with patch(
+            "app.api.v1.router.dispatch_execute",
+            new=AsyncMock(side_effect=RuntimeError("division by zero")),
+        ):
             response = await client.post(
                 "/api/v1/execute",
                 headers=auth_headers,
@@ -179,12 +173,10 @@ class TestExecuteEndpoint:
         """Test code execution with timeout."""
         from app.services.judge0_service import TimeLimitError
 
-        with patch("app.api.v1.router.Judge0Service") as MockService:
-            mock_service = MagicMock()
-            mock_service.execute_code = AsyncMock(side_effect=TimeLimitError("Time limit exceeded"))
-            mock_service.close = AsyncMock()
-            MockService.return_value = mock_service
-
+        with patch(
+            "app.api.v1.router.dispatch_execute",
+            new=AsyncMock(side_effect=TimeLimitError("Time limit exceeded")),
+        ):
             response = await client.post(
                 "/api/v1/execute",
                 headers=auth_headers,
@@ -223,8 +215,10 @@ class TestExecuteEndpoint:
         data = response.json()
         assert data["token"] == "test-token-123"
 
-    async def test_get_submission_success(self, client: AsyncClient, mock_judge0_response_success):
-        """Test successful submission result retrieval."""
+    async def test_get_submission_success(
+        self, client: AsyncClient, auth_headers: dict, mock_judge0_response_success
+    ):
+        """Test successful submission result retrieval (requires auth — Phase 15.23)."""
         with patch("app.api.v1.router.Judge0Service") as MockService:
             from app.schemas.judge0 import Judge0SubmissionResponse
 
@@ -234,7 +228,10 @@ class TestExecuteEndpoint:
             mock_service.close = AsyncMock()
             MockService.return_value = mock_service
 
-            response = await client.get("/api/v1/submissions/test-token-123")
+            response = await client.get(
+                "/api/v1/submissions/test-token-123",
+                headers=auth_headers,
+            )
 
         assert response.status_code == 200
         data = response.json()
@@ -242,6 +239,10 @@ class TestExecuteEndpoint:
         assert data["status_id"] == 3
         assert data["status"] == "Accepted"
         assert data["output"] == "30\n"
+
+    async def test_get_submission_requires_auth(self, client: AsyncClient):
+        response = await client.get("/api/v1/submissions/test-token-123")
+        assert response.status_code == 401
 
     async def test_root_endpoint(self, client: AsyncClient):
         """Test root endpoint."""

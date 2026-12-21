@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Partner Site — Authorized Embed</title>
+    <style>
+      :root { --ink: #102a43; --accent: #0ea5e9; }
+      body { margin: 0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(160deg, #e0f2fe, #f8fafc); color: var(--ink); }
+      header { padding: 1.25rem 1.5rem; border-bottom: 1px solid #bae6fd; background: rgba(255,255,255,0.8); }
+      main { max-width: 1000px; margin: 1.5rem auto; padding: 0 1rem; }
+      iframe { width: 100%; height: 620px; border: 0; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.08); }
+      #log { white-space: pre-wrap; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong style="color: var(--accent)">Acme Learn</strong>
+      <span> · authorized partner embed</span>
+    </header>
+    <main>
+      <p id="status">Creating session…</p>
+      <iframe id="frame" title="compiler" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+      <h3>Events</h3>
+      <div id="log"></div>
+    </main>
+    <script>
+      const log = document.getElementById('log')
+      let studioOrigin = ''
+      window.addEventListener('message', (e) => {
+        if (!studioOrigin || e.origin !== studioOrigin) return
+        if (e.data?.source !== 'btccode-embed') return
+        log.textContent += JSON.stringify(e.data) + '\n'
+      })
+      fetch('/api/embed-session', { method: 'POST' })
+        .then((r) => r.json())
+        .then((data) => {
+          studioOrigin = data.studio_origin
+          document.getElementById('frame').src =
+            `${data.iframe_url}#session=${encodeURIComponent(data.session_token)}`
+          document.getElementById('status').textContent = 'Ready'
+        })
+        .catch((err) => {
+          document.getElementById('status').textContent = String(err)
+        })
+    </script>
+  </body>
+</html>

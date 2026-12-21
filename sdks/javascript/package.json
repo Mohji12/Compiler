@@ -1,6 +1,6 @@
 {
   "name": "@btccode/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript/Node SDK for the btcCode Studio Developer API",
   "type": "module",
   "main": "./dist/index.js",
@@ -8,14 +8,17 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --import tsx --test tests/*.test.ts",
-    "prepare": "npm run build"
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build",
+    "pack:local": "npm pack"
   },
   "engines": {
     "node": ">=18"
@@ -26,5 +29,10 @@
     "typescript": "^5.7.0"
   },
   "license": "UNLICENSED",
-  "private": true
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mohji12/Compiler.git",
+    "directory": "sdks/javascript"
+  }
 }

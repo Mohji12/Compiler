@@ -23,8 +23,20 @@ class UnauthorizedError(AuthenticationError):
     """HTTP 401."""
 
 
+class ExpiredKeyError(UnauthorizedError):
+    """API key has expired."""
+
+
+class RevokedKeyError(UnauthorizedError):
+    """API key has been revoked."""
+
+
 class ForbiddenError(BTCCodeError):
-    """HTTP 403."""
+    """HTTP 403 — permission / tenant isolation."""
+
+
+class UnsupportedOperationError(BTCCodeError):
+    """Operation not supported by the current API contract."""
 
 
 class ValidationError(BTCCodeError):
@@ -80,6 +92,11 @@ def raise_for_status(status_code: int, payload: Any, headers: Optional[dict] = N
     retry_after = _retry_after(headers)
 
     if status_code in (401,):
+        lowered = detail.lower()
+        if "expired" in lowered:
+            raise ExpiredKeyError(detail, status_code=status_code, payload=payload)
+        if "revoked" in lowered:
+            raise RevokedKeyError(detail, status_code=status_code, payload=payload)
         raise UnauthorizedError(detail, status_code=status_code, payload=payload)
     if status_code == 403:
         raise ForbiddenError(detail, status_code=status_code, payload=payload)

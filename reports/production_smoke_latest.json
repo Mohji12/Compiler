@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-21T22:27:01.914742+00:00",
+  "base_url": "http://127.0.0.1:8080",
+  "scheme": "http",
+  "passed": [
+    {
+      "name": "frontend_healthz",
+      "detail": 200
+    },
+    {
+      "name": "frontend_root",
+      "detail": 200
+    },
+    {
+      "name": "backend_live",
+      "detail": {
+        "status": "live",
+        "service": "backend"
+      }
+    },
+    {
+      "name": "backend_ready",
+      "detail": {
+        "status": "ready",
+        "database": "healthy",
+        "judge0": "healthy",
+        "languages_count": 47
+      }
+    },
+    {
+      "name": "auth_login_rejects_invalid",
+      "detail": 401
+    }
+  ],
+  "failed": [],
+  "skipped": [
+    {
+      "name": "https_scheme",
+      "reason": "BASE_URL is not https \u2014 expected for production domain launch"
+    },
+    {
+      "name": "developer_api",
+      "reason": "BTCCODE_API_KEY not set"
+    }
+  ],
+  "blocked": []
+}

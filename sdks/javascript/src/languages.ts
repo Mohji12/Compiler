@@ -3,6 +3,8 @@ export const LANGUAGE_ALIASES: Record<string, number> = {
   python: 71,
   python3: 71,
   py: 71,
+  'python-enhanced': 71,
+  'enhanced-python': 71,
   javascript: 63,
   js: 63,
   node: 63,
@@ -12,9 +14,24 @@ export const LANGUAGE_ALIASES: Record<string, number> = {
   c: 50,
   cpp: 54,
   'c++': 54,
+  csharp: 51,
+  'c#': 51,
+  cs: 51,
   go: 60,
+  golang: 60,
   rust: 73,
   php: 68,
+  ruby: 72,
+  rb: 72,
+}
+
+export const RUNTIME_ALIASES: Record<string, string> = {
+  'python-enhanced': 'python-enhanced',
+  'enhanced-python': 'python-enhanced',
+  enhanced: 'python-enhanced',
+  'python-standard': 'python-standard',
+  standard: 'python-standard',
+  judge0: 'python-standard',
 }
 
 export function resolveLanguageId(input: {
@@ -31,6 +48,12 @@ export function resolveLanguageId(input: {
   throw new Error(
     `Unknown language '${input.language}'. Pass languageId explicitly or use a known alias.`,
   )
+}
+
+export function normalizeRuntimeId(runtimeId?: string): string | undefined {
+  if (!runtimeId) return undefined
+  const key = runtimeId.trim().toLowerCase()
+  return RUNTIME_ALIASES[key] ?? runtimeId
 }
 
 export function normalizeBaseUrl(baseUrl?: string): string {

@@ -3,24 +3,27 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
+# Import package remains `btccode`. Proposed PyPI name `btccode-sdk` if `btccode` is taken.
 name = "btccode"
-version = "0.1.0"
+version = "0.2.0"
 description = "Official Python SDK for the btcCode Studio Compiler and IntelliSense API"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Proprietary" }
 authors = [{ name = "btcCode Studio" }]
-keywords = ["btccode", "compiler", "judge0", "intellisense"]
+keywords = ["btccode", "compiler", "judge0", "intellisense", "sdk"]
 dependencies = [
   "httpx>=0.27",
   "pydantic>=2.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "respx>=0.21"]
+dev = ["pytest>=7.0", "respx>=0.21", "pytest-asyncio>=0.23"]
 
 [project.urls]
-Documentation = "https://github.com/local/compiler-backend/blob/main/docs/SDK.md"
+Documentation = "https://github.com/Mohji12/Compiler/blob/main/docs/SDK.md"
+Homepage = "https://github.com/Mohji12/Compiler"
+Repository = "https://github.com/Mohji12/Compiler"
 
 [tool.setuptools.packages.find]
 where = ["."]

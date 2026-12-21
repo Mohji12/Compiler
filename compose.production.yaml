@@ -31,7 +31,7 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY required}
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS required}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL required}
-      # Prefer disabling public OpenAPI in hardened deployments via app settings later
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
     deploy:
       resources:
         limits:

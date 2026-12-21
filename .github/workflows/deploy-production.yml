@@ -1,0 +1,62 @@
+name: Deploy production (manual)
+
+# Does NOT auto-deploy to EC2. Requires GitHub Environment approval + operator SSH/deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      git_sha:
+        description: "Approved git SHA to deploy"
+        required: true
+      confirm:
+        description: "Type deploy-production to confirm"
+        required: true
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "deploy-production" ]; then
+            echo "Confirmation string mismatch — aborting"
+            exit 1
+          fi
+
+  prepare:
+    needs: guard
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.git_sha }}
+      - name: Record deployment package
+        run: |
+          mkdir -p artifacts
+          echo "sha=$(git rev-parse HEAD)" > artifacts/deploy-meta.txt
+          echo "ref=${{ github.event.inputs.git_sha }}" >> artifacts/deploy-meta.txt
+          tar czf artifacts/source.tgz \
+            --exclude=.git --exclude=node_modules --exclude=**/__pycache__ \
+            .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-deploy-package
+          path: artifacts/*
+
+  # Actual host update is operator-run on EC2 (no automatic SSH in this workflow):
+  #   cd /opt/btccode/compiler-backend
+  #   CONFIRM_PRODUCTION=yes DEPLOY_SHA=<sha> bash deployment/ec2/deploy.sh production
+  notify:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Operator instructions
+        run: |
+          echo "Download the artifact, or on EC2:"
+          echo "  git fetch origin && CONFIRM_PRODUCTION=yes DEPLOY_SHA=${{ github.event.inputs.git_sha }} \\"
+          echo "    bash deployment/ec2/deploy.sh production"
+          echo "Then: BASE_URL=https://\$PUBLIC_HOSTNAME python scripts/production_smoke.py"

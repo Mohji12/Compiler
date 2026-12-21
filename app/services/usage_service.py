@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -62,6 +62,42 @@ def _counter_attr(feature: FeatureName) -> str:
     }[feature]
 
 
+def _is_mysql_deadlock(exc: BaseException) -> bool:
+    orig = getattr(exc, "orig", None)
+    args = getattr(orig, "args", None) if orig is not None else None
+    return bool(args) and args[0] == 1213
+
+
+def _ensure_counter_row(
+    db: Session,
+    *,
+    client_id: int,
+    period_type: str,
+    period_key: str,
+) -> None:
+    """Insert counter row if missing (no row lock). Safe under concurrency."""
+    from sqlalchemy.dialects.mysql import insert as mysql_insert
+
+    stmt = (
+        mysql_insert(ApiUsageCounter)
+        .values(
+            client_id=client_id,
+            period_type=period_type,
+            period_key=period_key,
+            execution_count=0,
+            intellisense_count=0,
+            package_ops_count=0,
+            lsp_session_count=0,
+        )
+        .prefix_with("IGNORE")
+    )
+    try:
+        db.execute(stmt)
+        db.flush()
+    except IntegrityError:
+        pass
+
+
 def _get_or_create_counter(
     db: Session,
     *,
@@ -69,6 +105,9 @@ def _get_or_create_counter(
     period_type: str,
     period_key: str,
 ) -> ApiUsageCounter:
+    _ensure_counter_row(
+        db, client_id=client_id, period_type=period_type, period_key=period_key
+    )
     counter = db.scalar(
         select(ApiUsageCounter)
         .where(
@@ -78,45 +117,9 @@ def _get_or_create_counter(
         )
         .with_for_update()
     )
-    if counter is not None:
-        return counter
-
-    counter = ApiUsageCounter(
-        client_id=client_id,
-        period_type=period_type,
-        period_key=period_key,
-        execution_count=0,
-        intellisense_count=0,
-        package_ops_count=0,
-        lsp_session_count=0,
-    )
-    try:
-        with db.begin_nested():
-            db.add(counter)
-            db.flush()
-    except IntegrityError:
-        counter = db.scalar(
-            select(ApiUsageCounter)
-            .where(
-                ApiUsageCounter.client_id == client_id,
-                ApiUsageCounter.period_type == period_type,
-                ApiUsageCounter.period_key == period_key,
-            )
-            .with_for_update()
-        )
-        if counter is None:
-            raise
-        return counter
-
-    return db.scalar(
-        select(ApiUsageCounter)
-        .where(
-            ApiUsageCounter.client_id == client_id,
-            ApiUsageCounter.period_type == period_type,
-            ApiUsageCounter.period_key == period_key,
-        )
-        .with_for_update()
-    )
+    if counter is None:
+        raise RuntimeError("Failed to allocate usage counter")
+    return counter
 
 
 def enforce_rate_limit(client: Client, *, feature: FeatureName = "execution") -> None:
@@ -142,44 +145,67 @@ def reserve_feature_quota(
     """
     Atomically reserve one unit of a feature quota.
     IntelliSense / package ops do not consume compiler execution quotas.
+    Retries on MySQL deadlocks (common under concurrent first-use of a period key).
     """
     enforce_rate_limit(client, feature=feature)
     daily_limit, monthly_limit, _ = resolve_feature_limits(client, feature)
     day_key, month_key = _period_keys()
     attr = _counter_attr(feature)
+    client_id = client.id
 
-    daily = _get_or_create_counter(
-        db,
-        client_id=client.id,
-        period_type="day",
-        period_key=day_key,
-    )
-    monthly = _get_or_create_counter(
-        db,
-        client_id=client.id,
-        period_type="month",
-        period_key=month_key,
-    )
+    last_exc: Exception | None = None
+    for attempt in range(6):
+        try:
+            # Stable lock order: day then month
+            daily = _get_or_create_counter(
+                db,
+                client_id=client_id,
+                period_type="day",
+                period_key=day_key,
+            )
+            monthly = _get_or_create_counter(
+                db,
+                client_id=client_id,
+                period_type="month",
+                period_key=month_key,
+            )
 
-    daily_used = getattr(daily, attr, 0) or 0
-    monthly_used = getattr(monthly, attr, 0) or 0
+            daily_used = getattr(daily, attr, 0) or 0
+            monthly_used = getattr(monthly, attr, 0) or 0
 
-    if daily_used >= daily_limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Daily {feature} quota exceeded ({daily_limit})",
-        )
-    if monthly_used >= monthly_limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Monthly {feature} quota exceeded ({monthly_limit})",
-        )
+            if daily_used >= daily_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Daily {feature} quota exceeded ({daily_limit})",
+                )
+            if monthly_used >= monthly_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Monthly {feature} quota exceeded ({monthly_limit})",
+                )
 
-    setattr(daily, attr, daily_used + 1)
-    setattr(monthly, attr, monthly_used + 1)
-    db.add(daily)
-    db.add(monthly)
-    db.commit()
+            setattr(daily, attr, daily_used + 1)
+            setattr(monthly, attr, monthly_used + 1)
+            db.add(daily)
+            db.add(monthly)
+            db.commit()
+            return
+        except HTTPException:
+            raise
+        except OperationalError as exc:
+            last_exc = exc
+            if not _is_mysql_deadlock(exc):
+                raise
+            logger.warning(
+                "Quota reserve deadlock (attempt %s) client=%s feature=%s",
+                attempt + 1,
+                client_id,
+                feature,
+            )
+            db.rollback()
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("Quota reservation failed")
 
 
 def get_usage_snapshot(db: Session, client: Client) -> dict:

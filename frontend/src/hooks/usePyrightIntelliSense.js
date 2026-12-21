@@ -33,6 +33,7 @@ export default function usePyrightIntelliSense({
   language,
   projectId,
   value,
+  ticketProvider,
 }) {
   const sessionRef = useRef(null)
   const disposablesRef = useRef([])
@@ -41,8 +42,8 @@ export default function usePyrightIntelliSense({
   const [diagnostics, setDiagnostics] = useState([])
 
   useEffect(() => {
-    if (!editor || !monaco || !enabled || language !== 'python' || !projectId) {
-      setStatus(enabled ? (projectId ? 'disconnected' : 'unavailable') : 'disconnected')
+    if (!editor || !monaco || !enabled || language !== 'python' || (!projectId && !ticketProvider)) {
+      setStatus(enabled ? (projectId || ticketProvider ? 'disconnected' : 'unavailable') : 'disconnected')
       return undefined
     }
 
@@ -59,7 +60,7 @@ export default function usePyrightIntelliSense({
       setTimeout(async () => {
         if (cancelled) return
         try {
-          await session.connect({ projectId })
+          await session.connect({ projectId, ticketProvider })
           if (cancelled) return
           const text = editor.getModel()?.getValue() ?? value ?? ''
           session.openDocument(text)
@@ -119,7 +120,7 @@ export default function usePyrightIntelliSense({
         }
         next.onDiagnostics = session.onDiagnostics
         next.onDisconnected = session.onDisconnected
-        await next.connect({ projectId })
+        await next.connect({ projectId, ticketProvider })
         if (cancelled) return
         next.openDocument(text)
         registerProviders()
@@ -131,7 +132,7 @@ export default function usePyrightIntelliSense({
 
     ;(async () => {
       try {
-        await session.connect({ projectId })
+        await session.connect({ projectId, ticketProvider })
         if (cancelled) return
         // Prefer live Monaco buffer over possibly-stale React value.
         const initial = editor.getModel()?.getValue() ?? value ?? ''
@@ -347,7 +348,7 @@ export default function usePyrightIntelliSense({
       sessionRef.current = null
       monaco.editor.setModelMarkers(editor.getModel(), 'pyright', [])
     }
-  }, [editor, monaco, enabled, language, projectId])
+  }, [editor, monaco, enabled, language, projectId, ticketProvider])
 
   useEffect(() => {
     const session = sessionRef.current
