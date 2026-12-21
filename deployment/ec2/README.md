@@ -6,7 +6,7 @@
 
 ### A) Private staging (single EC2)
 
-One Ubuntu EC2 host runs the app Compose stack (proxy, frontend, backend, MySQL, Redis, language-server, package-worker, enhanced-python). Judge0 may run on the **same** host for trusted internal testing only, bound to `127.0.0.1`.
+One Ubuntu EC2 host runs the app Compose stack (proxy, frontend, backend, MySQL, Redis, language-server, package-worker, enhanced-python). Judge0 is **not** part of app Compose — install/start CE separately on the **same** host for trusted internal testing only, bound to `127.0.0.1` (see `deployment/ec2/judge0.md`).
 
 - Entry: Nginx on host → `127.0.0.1:8080` or private ALB
 - Do **not** publish MySQL, Redis, Judge0, Enhanced Python, or language-server publicly
@@ -73,7 +73,9 @@ docker compose \
 | `install-ubuntu.sh` | Base packages, firewall hints, dirs |
 | `install-docker.sh` | Docker Engine + Compose plugin |
 | `startup.sh` | Build/migrate/up for staging or production profile |
-| `health-check.sh` | Live/ready/frontend/runtimes checks |
+| `health-check.sh` | Live/ready/frontend + Judge0 health |
+| `check-judge0.sh` | Host :2358, containers, backend `JUDGE0_URL`, Studio health |
+| `judge0.md` | Start/verify Judge0 CE on EC2 (loopback only) |
 | `update-rollback.sh` | Image update + rollback helpers |
 | `backup-restore.md` | MySQL backup/restore |
 | `migrate.md` | Alembic via Compose migrate profile |

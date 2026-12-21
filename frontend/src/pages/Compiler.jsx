@@ -406,8 +406,18 @@ export default function Compiler({ embedded = false }) {
       setResult(data)
       setConnection('online')
     } catch (error) {
-      setErrorMessage(error.message || 'Execution failed')
-      if (!error.status || error.status >= 500) {
+      const status = error.status
+      let message = error.message || 'Execution failed'
+      if (status === 503 || /unavailable|failed to connect/i.test(message)) {
+        message =
+          'Execution engine unavailable (Judge0). Python Enhanced may still work if selected. ' +
+          'On EC2, start Judge0 CE on 127.0.0.1:2358 and set JUDGE0_DOCKER_URL=http://host.docker.internal:2358. ' +
+          message
+      } else if (status === 400 && /runtime|language/i.test(message)) {
+        message = `Invalid language or runtime configuration: ${message}`
+      }
+      setErrorMessage(message)
+      if (!status || status >= 500) {
         setConnection('offline')
       }
     } finally {

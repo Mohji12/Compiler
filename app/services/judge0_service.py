@@ -49,6 +49,16 @@ class CompilationError(Judge0ServiceError):
     pass
 
 
+def is_compilation_time_limit_message(*parts: Optional[str]) -> bool:
+    """Judge0 reports compile sandbox timeouts as status_id=6 with this message."""
+    blob = " ".join(p or "" for p in parts).lower()
+    return (
+        "compilation time limit" in blob
+        or "compile time limit" in blob
+        or "compiler time limit" in blob
+    )
+
+
 class RuntimeError(Judge0ServiceError):
     """Raised when code execution fails at runtime."""
     pass
@@ -327,7 +337,21 @@ class Judge0Service:
 
         # Raise appropriate exceptions for error statuses
         if submission.status_id == 6:
-            raise CompilationError(compile_output or "Compilation failed")
+            detail = compile_output or message or "Compilation failed"
+            # Preserve compile-time sandbox TLE as a result (not a generic CompilationError)
+            # so the UI can distinguish engine limits from user syntax errors.
+            if is_compilation_time_limit_message(detail, message, stderr):
+                return {
+                    "token": token,
+                    "status_id": 6,
+                    "status": "Compilation Time Limit Exceeded",
+                    "output": stdout or "",
+                    "error": stderr if stderr else None,
+                    "compile_output": detail,
+                    "execution_time": submission.time,
+                    "memory_kb": int(submission.memory) if submission.memory is not None else None,
+                }
+            raise CompilationError(detail)
         elif submission.status_id == 7:
             raise RuntimeError(stderr or "Runtime error")
         elif submission.status_id == 5:

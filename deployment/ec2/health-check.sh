@@ -23,6 +23,16 @@ check "frontend" "${BASE_URL}/"
 check "live" "${BASE_URL}/api/v1/health/live"
 check "ready" "${BASE_URL}/api/v1/health/ready"
 
+echo "==> Judge0 dependency (multi-language / Python Standard)"
+HEALTH_JSON="$(curl -sS --max-time 30 "${BASE_URL}/api/v1/health" || true)"
+echo "${HEALTH_JSON}"
+if echo "${HEALTH_JSON}" | grep -q '"judge0_status":"healthy"'; then
+  echo "PASS judge0_status=healthy"
+else
+  echo "FAIL judge0_status not healthy — Enhanced Python may work; C/Java/JS will not. See deployment/ec2/judge0.md"
+  FAIL=1
+fi
+
 echo "==> Compose status"
 docker compose ps 2>/dev/null || docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 

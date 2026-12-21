@@ -1,9 +1,30 @@
 import { AlertTriangle, Ban, CheckCircle2, Terminal } from 'lucide-react'
 
+function isCompileTimeLimit(text) {
+  return /compilation time limit|compile time limit|compiler time limit/i.test(text || '')
+}
+
+function requestErrorTitle(message) {
+  const m = (message || '').toLowerCase()
+  if (m.includes('unavailable') || m.includes('503') || m.includes('failed to connect')) {
+    return 'Execution Engine Unavailable'
+  }
+  if (m.includes('network') || m.includes('timeout') || m.includes('econnrefused')) {
+    return 'Network Error'
+  }
+  if (m.includes('unsupported') || m.includes('invalid language') || m.includes('unknown runtime')) {
+    return 'Invalid Runtime / Language'
+  }
+  return 'Request Error'
+}
+
 export default function OutputPanel({ result, errorMessage, isRunning }) {
   const hasCompile = Boolean(result?.compile_output)
   const hasRuntime = Boolean(result?.error)
   const hasStdout = Boolean(result?.output)
+  const compileTimeout =
+    isCompileTimeLimit(result?.compile_output) ||
+    /compilation time limit/i.test(result?.status || '')
   const status = result?.status || (errorMessage ? 'Failed' : isRunning ? 'Running' : 'Idle')
 
   return (
@@ -29,7 +50,7 @@ export default function OutputPanel({ result, errorMessage, isRunning }) {
 
         {errorMessage && (
           <Section
-            title="Request Error"
+            title={requestErrorTitle(errorMessage)}
             tone="danger"
             icon={Ban}
             body={errorMessage}
@@ -38,10 +59,18 @@ export default function OutputPanel({ result, errorMessage, isRunning }) {
 
         {hasCompile && (
           <Section
-            title="Compilation Output"
+            title={
+              compileTimeout
+                ? 'Compilation Time Limit Exceeded'
+                : 'Compilation Error'
+            }
             tone="warn"
             icon={AlertTriangle}
-            body={result.compile_output}
+            body={
+              compileTimeout
+                ? `${result.compile_output}\n\n(This comes from the Judge0 sandbox CPU/time limit — not a FastAPI timeout. Check Judge0 workers/cgroup; do not disable isolation.)`
+                : result.compile_output
+            }
           />
         )}
 

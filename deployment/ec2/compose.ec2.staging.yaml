@@ -11,6 +11,9 @@ services:
     environment:
       ENHANCED_PYTHON_URL: ${ENHANCED_PYTHON_URL:-http://enhanced-python:8090}
       ENHANCED_PYTHON_ENABLED: ${ENHANCED_PYTHON_ENABLED:-true}
-      JUDGE0_URL: ${JUDGE0_URL:-http://host.docker.internal:2358}
+      # Never interpolate host JUDGE0_URL=http://localhost:2358 into the container
+      # (that points at the backend itself). Prefer JUDGE0_DOCKER_URL.
+      JUDGE0_URL: ${JUDGE0_DOCKER_URL:-http://host.docker.internal:2358}
+      JUDGE0_API_KEY: ${JUDGE0_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
